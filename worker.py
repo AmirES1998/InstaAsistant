@@ -295,6 +295,12 @@ def current_stage(search_id: str) -> str:
 def recover() -> int:
     # shortcut: only systemd ExecStartPre calls this, before next is listening
     with connect() as con:
+        exists = con.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'searches'"
+        ).fetchone()
+        if exists is None:
+            print("recovered 0")
+            return 0
         rows = con.execute(
             "SELECT id, stage FROM searches WHERE status IN ('queued', 'running')"
         ).fetchall()

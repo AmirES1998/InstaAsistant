@@ -14,6 +14,9 @@ export function startWorker(searchId: string): void {
 
   const python = path.join(rootDir, ".venv", "bin", "python");
   const command = fs.existsSync(python) ? python : "python3";
+  const logPath = path.join(rootDir, "data", "worker.log");
+  fs.mkdirSync(path.dirname(logPath), { recursive: true });
+  const logFd = fs.openSync(logPath, "a");
   const child = spawn(command, [path.join(rootDir, "worker.py"), searchId], {
     cwd: rootDir,
     env: {
@@ -21,8 +24,9 @@ export function startWorker(searchId: string): void {
       INSTA_DB: dbPath,
       INSTA_MEDIA: mediaDir,
     },
-    stdio: "inherit",
+    stdio: ["ignore", logFd, logFd],
   });
+  fs.closeSync(logFd);
 
   child.on("exit", () => {
     running.delete(searchId);
