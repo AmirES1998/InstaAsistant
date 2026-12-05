@@ -51,24 +51,38 @@ export default function SearchPage() {
     let timer = 0;
 
     async function tick() {
-      const response = await fetch(`/api/searches/${params.id}`);
-      if (response.status === 401) {
-        router.push("/login");
-        return;
-      }
-      if (response.status === 404) {
-        if (!stop) setMissing(true);
-        return;
-      }
-      const data = (await response.json()) as SearchView;
       if (stop) return;
-      setSearch(data);
-      if (data.status === "queued" || data.status === "running") {
-        timer = window.setTimeout(tick, 1200);
+      const controller = new AbortController();
+      const abortTimer = window.setTimeout(() => controller.abort(), 8000);
+      try {
+        const response = await fetch(`/api/searches/${params.id}`, {
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        if (stop) return;
+        if (response.status === 401) {
+          router.push("/login");
+          return;
+        }
+        if (response.status === 404) {
+          setMissing(true);
+          return;
+        }
+        if (!response.ok) throw new Error("status");
+        const data = (await response.json()) as SearchView;
+        if (stop) return;
+        setSearch(data);
+        if (data.status === "queued" || data.status === "running") {
+          timer = window.setTimeout(tick, 1500);
+        }
+      } catch {
+        if (!stop) timer = window.setTimeout(tick, 1500);
+      } finally {
+        window.clearTimeout(abortTimer);
       }
     }
 
-    tick().catch(() => undefined);
+    void tick();
     return () => {
       stop = true;
       window.clearTimeout(timer);
