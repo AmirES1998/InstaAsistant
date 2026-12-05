@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+data/
+web/node_modules/
+web/.next/
+web/.next-billing-check/
+web/.env.local

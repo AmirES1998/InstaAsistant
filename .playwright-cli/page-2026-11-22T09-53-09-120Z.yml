@@ -1,0 +1,18 @@
+- main [ref=e2]:
+  - link "InstaAssistant، خانه" [ref=e3] [cursor=pointer]:
+    - /url: /
+    - generic [aria-hidden] [ref=e4]: ✳
+    - generic [ref=e5]:
+      - text: InstaAssistant
+      - generic [ref=e6]: دستیار کشف و تحلیل ریلز
+  - generic [ref=e7]:
+    - paragraph [ref=e8]: به استودیوی خودت خوش آمدی
+    - heading "اولین قدم برای کشف ترندها" [level=1] [ref=e9]
+    - paragraph [ref=e10]: شماره‌ات را وارد کن تا کد ورود را برایت بفرستیم.
+    - generic [ref=e11]:
+      - generic [ref=e12]: شماره موبایل
+      - textbox "شماره موبایل" [ref=e13]:
+        - /placeholder: 0912 345 6789
+      - button "دریافت کد" [ref=e15] [cursor=pointer]
+      - paragraph [ref=e16]: کد تأیید پیامک می‌شود. هر شماره دو جستجوی اولیه دارد؛ برای ادامه می‌توانی اعتبار بخری.
+  - paragraph [ref=e17]: کشف ریلزهای مرتبط، با نگاهی دقیق‌تر

@@ -1,0 +1,23 @@
+[Unit]
+Description=InstaAssistant
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=insta
+Group=insta
+WorkingDirectory=__APP__/web
+Environment=NODE_ENV=production
+Environment=HOSTNAME=127.0.0.1
+Environment=PORT=3000
+EnvironmentFile=__APP__/.env
+ExecStartPre=__APP__/.venv/bin/python __APP__/worker.py --recover
+ExecStart=__NODE__ __APP__/web/node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3000
+Restart=always
+RestartSec=3
+KillMode=control-group
+TimeoutStopSec=20
+
+[Install]
+WantedBy=multi-user.target

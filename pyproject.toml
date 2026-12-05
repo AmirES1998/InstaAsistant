@@ -1,0 +1,19 @@
+[tool.poetry]
+name = "instaassistant"
+version = "0.1.0"
+description = "Instagram reel analysis POC"
+authors = ["amir <amirmci1999@gmail.com>"]
+readme = "README.md"
+
+[tool.poetry.dependencies]
+python = "^3.12"
+requests = "^2.34.2"
+pydantic = "^2.14.3"
+google-genai = "^3.3.0"
+apify-client = "^3.5.1"
+rich = "^15.0.0"
+
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"

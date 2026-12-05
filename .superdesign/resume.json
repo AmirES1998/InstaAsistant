@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "targets": {
+    "/studio/[id]": {
+      "targetKind": "new-ui",
+      "projectId": "6bb70e17-2244-4267-bf2f-5a9bcd37e79a",
+      "activeDraftId": "3557c6b1-2c28-41b1-985b-a570a1bf66b7",
+      "designSystemPath": ".superdesign/design-system.md",
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        "docs/ux-design-brief.md",
+        "web/app/globals.css"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "4dd5ab6ed95474c8b2a1c114f339592e22dfa36e7a7735ac937d6c089d3c7ca2",
+        "docs/ux-design-brief.md": "cf484357c7ac9d50e60efc0c1abc83b4b00a77a25327df9150b94dc129294b78",
+        "web/app/globals.css": "fbfb1417243ac281d8f70a6b7bcdd8cb10967f05bddae3752185077acd783e5b"
+      },
+      "components": [],
+      "drafts": {
+        "3557c6b1-2c28-41b1-985b-a570a1bf66b7": {
+          "title": "گزارش آماده",
+          "visualDirection": "warm paper, coral, saffron, deep green bar, stroke icons",
+          "currentVersion": 2
+        }
+      },
+      "updatedAt": "2026-12-05T11:15:45.495Z"
+    }
+  }
+}
