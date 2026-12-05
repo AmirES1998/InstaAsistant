@@ -32,6 +32,6 @@ export async function POST(request: Request) {
   }
 
   const jar = await cookies();
-  jar.set(OTP_COOKIE, phone, cookieOptions(10 * 60));
+  jar.set(OTP_COOKIE, phone, cookieOptions(10 * 60, request));
   return Response.json({ ok: true });
 }

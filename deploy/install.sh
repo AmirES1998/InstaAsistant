@@ -31,6 +31,12 @@ npm run build
 
 sed -e "s|__APP__|$APP|g" -e "s|__NODE__|$NODE|g" "$APP/deploy/instaassistant.service" \
   > /etc/systemd/system/instaassistant.service
+mkdir -p /etc/nginx/ssl
+if [ ! -f /etc/nginx/ssl/origin.crt ]; then
+  openssl req -x509 -nodes -newkey rsa:2048 -days 825 \
+    -keyout /etc/nginx/ssl/origin.key -out /etc/nginx/ssl/origin.crt \
+    -subj "/CN=origin"
+fi
 cp "$APP/deploy/nginx.conf" /etc/nginx/sites-available/instaassistant
 ln -sfn /etc/nginx/sites-available/instaassistant /etc/nginx/sites-enabled/instaassistant
 rm -f /etc/nginx/sites-enabled/default
