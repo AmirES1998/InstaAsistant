@@ -5,11 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
+    "payment:approve": "node --import tsx scripts/approve-payment.ts",
     "build": "next build",
     "start": "next start",
-    "test": "node --import tsx --test lib/phone.test.ts lib/quota.test.ts lib/billing.test.ts"
+    "test": "node --import tsx --test lib/phone.test.ts lib/quota.test.ts lib/billing.test.ts lib/otp.test.ts lib/id.test.ts lib/activity.test.ts"
   },
   "dependencies": {
+    "@phosphor-icons/react": "^2.1.10",
     "better-sqlite3": "^12.4.1",
     "next": "^15.5.4",
     "react": "^19.1.1",

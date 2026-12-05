@@ -2,17 +2,20 @@
 
 import { useEffect, useState } from "react";
 import { Brand } from "./Brand.tsx";
+import { Icon } from "./Icon.tsx";
 
 export function TopBar() {
   const [label, setLabel] = useState("");
+  const [admin, setAdmin] = useState(false);
 
   useEffect(() => {
     fetch("/api/me")
       .then(async (response) => {
         if (!response.ok) return;
-        const data = (await response.json()) as { remaining: number; limit: number };
+        const data = (await response.json()) as { remaining: number; limit: number; admin?: boolean };
         const format = new Intl.NumberFormat("fa-IR");
         setLabel(`${format.format(data.remaining)} از ${format.format(data.limit)} باقی مانده`);
+        setAdmin(data.admin === true);
       })
       .catch(() => undefined);
   }, []);
@@ -26,9 +29,13 @@ export function TopBar() {
     <header className="top">
       <Brand href="/studio" />
       <span className="quota">{label}</span>
-      <a className="text-button buy-credits-link" href="/studio/plans">خرید اعتبار</a>
+      <a className="text-button buy-credits-link" href="/studio/plans"><Icon name="wallet" size={18} />خرید اعتبار</a>
+      {admin && <span className="admin-links">
+        <a className="text-button" href="/studio/admin/receipts"><Icon name="check" size={18} />فیش‌ها</a>
+        <a className="text-button" href="/studio/admin/activity"><Icon name="clock" size={18} />تعاملات</a>
+      </span>}
       <button className="text-button" type="button" onClick={logout}>
-        خروج
+        <Icon name="logout" size={18} /> خروج
       </button>
     </header>
   );

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { TopBar } from "@/components/TopBar.tsx";
 import { formatWhen } from "@/lib/format.ts";
+import { newId } from "@/lib/id.ts";
+import { Icon } from "@/components/Icon.tsx";
 
 type SearchItem = {
   id: string;
@@ -30,7 +32,7 @@ export default function StudioPage() {
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
-    if (!key.current) key.current = crypto.randomUUID();
+    if (!key.current) key.current = newId();
     fetch("/api/me").then(async (response) => {
       if (response.status === 401) {
         router.push("/login");
@@ -69,7 +71,7 @@ export default function StudioPage() {
       setError(data?.message || "جستجو ثبت نشد.");
       setPending(false);
       if (response.status === 402) setRemaining(0);
-      else key.current = crypto.randomUUID();
+      else key.current = newId();
       return;
     }
     router.push(`/studio/${data.id}`);
@@ -83,17 +85,18 @@ export default function StudioPage() {
       <main className="sheet">
         <div className="studio-heading"><div><p className="kicker">استودیوی کشف محتوا</p>
         <h1>ایده بعدی‌ات از اینجا شروع می‌شود.</h1>
-        <p className="lede">یک موضوع بنویس؛ ریلزهای مرتبط و الگوی رشدشان را کشف کن.</p></div><span className="heading-symbol" aria-hidden="true">✳</span></div>
+        <p className="lede">یک موضوع بنویس؛ ریلزهای مرتبط و الگوی رشدشان را کشف کن.</p></div><span className="heading-symbol"><Icon name="sparkle" size={40} /></span></div>
           <div className="studio-layout"><section>
         {blocked && <div className="payment-notice">اعتبارت تمام شده است. <a href="/studio/plans">انتخاب پلن و افزایش اعتبار ←</a></div>}
         <form className="composer" onSubmit={submit}>
-          <div className="section-label"><span className="mini-icon">✦</span><h2>چه موضوعی را بررسی کنیم؟</h2></div>
+          <div className="section-label"><span className="mini-icon"><Icon name="search" /></span><h2>چه موضوعی را بررسی کنیم؟</h2></div>
             <label htmlFor="topic">حوزه فعالیت یا محصول</label>
           <textarea
             id="topic"
               placeholder="مثلاً کفش چرم دست‌دوز برای استفاده روزمره…"
               required
             className="field"
+            aria-describedby="search-timing"
             value={topic}
             disabled={blocked || pending}
             onChange={(event) => setTopic(event.target.value)}
@@ -101,11 +104,11 @@ export default function StudioPage() {
           <div className="suggestions"><span>برای شروع:</span>{["کفش چرم تبریز", "دسته گل با تم صورتی", "آموزش قهوه"].map((example) => <button type="button" key={example} disabled={blocked || pending} onClick={() => setTopic(example)}>{example}</button>)}</div>
             {error ? <p role="alert" className="form-error">{error}</p> : null}
           <div className="actions">
-            <button className="button" type="submit" disabled={!ready || blocked || pending || !topic.trim()}>
-              {blocked ? "سهمیه تمام شده" : pending ? "در حال ثبت" : "پیدا کردن ریلزهای ترند"}
-            </button>
+            {blocked ? <a className="button" href="/studio/plans">انتخاب پلن و افزایش اعتبار<Icon name="wallet" size={20} /></a> : <button className="button" type="submit" disabled={!ready || pending || !topic.trim()}>
+              {pending ? "در حال ثبت" : "پیدا کردن ریلزهای ترند"}<Icon name={pending ? "clock" : "sparkle"} size={20} />
+            </button>}
           </div>
-          <p className="fine">جستجو چند دقیقه طول می‌کشد. با شروع پردازش، یک سهمیه کم می‌شود.</p>
+          <p className="fine" id="search-timing"><Icon name="clock" size={16} />جستجو چند دقیقه طول می‌کشد. با شروع پردازش، یک سهمیه کم می‌شود.</p>
         </form>
         <section className="history-section"><div className="section-heading"><h2>جستجوهای من</h2><span>مسیر ایده‌های قبلی</span></div>
         {ready && searches.length ? (
@@ -123,9 +126,9 @@ export default function StudioPage() {
           </ul>
         ) : null}
         {!ready ? <p className="quiet" role="status">در حال دریافت جستجوها…</p> : null}
-          {ready && !searches.length ? <div className="empty-state"><span aria-hidden="true">⌕</span><h3>اولین کشفت منتظر توست</h3><p>با جستجوی یک موضوع، گزارش آن همین‌جا ذخیره می‌شود.</p></div> : null}
+          {ready && !searches.length ? <div className="empty-state"><span><Icon name="stack" size={28} /></span><h3>اولین گزارش تو، همین‌جا</h3><p>با جستجوی یک موضوع، گزارش آن همین‌جا ذخیره می‌شود.</p></div> : null}
           </section></section>
-          <aside className="studio-guide"><p className="kicker">از جستجو چه می‌گیری؟</p><h2>کمتر جستجو کن،<br />دقیق‌تر ایده بگیر.</h2><ol>{[["هشتگ‌های مرتبط", "موضوعت به مسیرهای جستجوی مرتبط تبدیل می‌شود."], ["ریلزهای رتبه‌بندی‌شده", "سرعت رشد کمک می‌کند محتوای رو‌به‌رشد را پیدا کنی."], ["تحلیل قابل استفاده", "قلاب ویدیو، قالب محتوا و دلیل دیده‌شدن را ببین."]].map(([title, description]) => <li key={title}><strong>{title}</strong><p>{description}</p></li>)}</ol><div className="guide-note">بهتر است موضوع مشخص باشد؛ «کفش چرم دست‌دوز» از «مد» دقیق‌تر است.</div></aside></div>
+          <aside className="studio-guide"><span className="guide-emblem"><Icon name="idea" size={29} /></span><p className="kicker">از جستجو چه می‌گیری؟</p><h2>کمتر جستجو کن،<br />دقیق‌تر ایده بگیر.</h2><ol>{[["هشتگ‌های مرتبط", "موضوعت به مسیرهای جستجوی مرتبط تبدیل می‌شود."], ["ریلزهای رتبه‌بندی‌شده", "سرعت رشد کمک می‌کند محتوای رو‌به‌رشد را پیدا کنی."], ["تحلیل قابل استفاده", "قلاب ویدیو، قالب محتوا و دلیل دیده‌شدن را ببین."]].map(([title, description]) => <li key={title}><strong>{title}</strong><p>{description}</p></li>)}</ol><div className="guide-note">بهتر است موضوع مشخص باشد؛ «کفش چرم دست‌دوز» از «مد» دقیق‌تر است.</div></aside></div>
       </main>
     </>
   );

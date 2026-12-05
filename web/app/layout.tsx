@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Vazirmatn } from "next/font/google";
-import "./globals.css";
+import "./creator.css";
 
 const vazirmatn = Vazirmatn({
   subsets: ["arabic", "latin"],

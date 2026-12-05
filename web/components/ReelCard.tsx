@@ -1,4 +1,8 @@
+"use client";
+
+import { useState } from "react";
 import { formatCount } from "@/lib/format.ts";
+import { Icon } from "./Icon.tsx";
 
 export type ReelView = {
   id: string;
@@ -25,22 +29,20 @@ export type ReelView = {
 };
 
 export function ReelCard({ reel }: { reel: ReelView }) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   return (
     <article className="card">
       <a className="cover" href={reel.url} target="_blank" rel="noopener noreferrer">
-        {reel.imageUrl ? (
-          <img src={reel.imageUrl} alt={reel.title || "کاور پست"} loading="lazy" />
+        {reel.imageUrl && failedUrl !== reel.imageUrl ? (
+          <img src={reel.imageUrl} alt={reel.title || "کاور پست"} loading="lazy" onError={() => setFailedUrl(reel.imageUrl)} />
         ) : (
-          <span className="cover-placeholder" aria-hidden="true">
-            <svg viewBox="0 0 24 24">
-              <rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" strokeWidth="1.6" />
-              <circle cx="12" cy="12" r="4.1" fill="none" stroke="currentColor" strokeWidth="1.6" />
-              <circle cx="17.4" cy="6.7" r="0.9" fill="currentColor" />
-            </svg>
+          <span className="cover-placeholder">
+            <Icon name="instagram" size={56} />
+            <span>ویدیو را در اینستاگرام ببین</span>
           </span>
         )}
         <span className="rank">{formatCount(reel.rank)}</span>
-        <span className="open">مشاهده در اینستاگرام</span>
+        <span className="open">مشاهده در اینستاگرام<Icon name="arrowUpRight" size={15} /></span>
       </a>
       <div className="body">
         {reel.tag ? <div className="tag">{reel.tag}</div> : null}
@@ -65,7 +67,7 @@ export function ReelCard({ reel }: { reel: ReelView }) {
           </div>
           <div>
             <b>{formatCount(reel.viralityScore)}</b>
-            <small>امتیاز</small>
+            <small>امتیاز رشد</small>
           </div>
         </div>
         {reel.analysis ? (
@@ -83,7 +85,7 @@ export function ReelCard({ reel }: { reel: ReelView }) {
               <h3>چرا دیده شده</h3>
               <p>{reel.analysis.whyItSpread}</p>
             </div>
-            <div>
+            <div className="repeatable-pattern">
               <h3>الگوی قابل تکرار</h3>
               <p>{reel.analysis.replicablePattern}</p>
             </div>

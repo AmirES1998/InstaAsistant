@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { SESSION_COOKIE } from "@/lib/constants.ts";
 import { Brand } from "@/components/Brand.tsx";
+import { Icon } from "@/components/Icon.tsx";
 
 export default async function HomePage() {
   const jar = await cookies();
@@ -8,27 +9,62 @@ export default async function HomePage() {
   const href = authed ? "/studio" : "/login";
   return (
     <div className="landing">
-      <header className="landing-nav"><Brand /><a className="button secondary" href={href}>{authed ? "استودیوی من" : "ورود به استودیو"}<span aria-hidden="true">↖</span></a></header>
+      <header className="landing-nav">
+        <Brand />
+        <span className="nav-caption"><Icon name="instagram" size={18} /> برای خالقان محتوا</span>
+        <a className="button secondary" href={href}>{authed ? "استودیوی من" : "ورود به استودیو"}<Icon name="arrowUpRight" size={18} /></a>
+      </header>
       <main>
         <section className="hero">
           <div className="hero-copy">
-            <p className="eyebrow"><span /> از ایده تا محتوای دیده‌شدنی</p>
+            <p className="eyebrow"><Icon name="sparkle" size={17} /> کشف ترند، با نگاهی عمیق‌تر</p>
             <h1>ترندها را پیدا کن.<br /><em>دلیل رشدشان</em><br />را بشناس.</h1>
-            <p className="lede">به‌جای ساعت‌ها گشتن در اینستاگرام، موضوعت را بنویس. ریلزهای مرتبط را کشف کن و بفهم چه چیزی باعث دیده‌شدنشان شده.</p>
-            <div className="hero-actions"><a className="button" href={href}>شروع کشف ریلزها <span aria-hidden="true">←</span></a><span className="fine">۲ جستجوی اولیه برای هر شماره موبایل</span></div>
+            <p className="lede">موضوعت را بنویس. ریلزهای رو‌به‌رشد را پیدا کن و از قلاب، قالب و الگوی آن‌ها برای محتوای بعدی‌ات ایده بگیر.</p>
+            <div className="hero-actions">
+              <a className="button" href={href}>{authed ? "استودیوی من" : "شروع کشف ترندها"}<Icon name="arrowLeft" /></a>
+              <p className="hero-credit"><Icon name="check" size={18} />۲ جستجوی اولیه برای هر شماره</p>
+            </div>
+            <div className="hero-topics" aria-label="نمونه حوزه‌های قابل جستجو">
+              <span>برای دنیای محتوای تو</span><span>لایف‌استایل</span><span>کسب‌وکار</span><span>آموزش</span>
+            </div>
           </div>
-          <div className="preview-panel" aria-label="نمونه گزارش InstaAssistant">
-            <div className="preview-toolbar"><span className="preview-dot" /> نمونه گزارش <span className="demo-label">در حال رشد</span></div>
-            <div className="signal-card"><div><span className="signal-label">موضوع</span><strong>کفش چرم دست‌دوز</strong></div><span className="signal-score">+۴۸٪</span></div>
-            <div className="signal-list"><div><span className="signal-rank">۱</span><div><strong>قلاب مسئله‌محور</strong><p>«چرا این کفش بعد از یک سال بهتر می‌شود؟»</p></div><b>۸.۴×</b></div><div><span className="signal-rank">۲</span><div><strong>نمای نزدیک از جزئیات</strong><p>بافت و دوخت در ۳ ثانیه اول</p></div><b>۶.۹×</b></div><div><span className="signal-rank">۳</span><div><strong>دعوت به ذخیره‌کردن</strong><p>راهنمای انتخاب سایز در کپشن</p></div><b>۵.۷×</b></div></div>
-            <div className="insight-row"><span className="insight-icon">↗</span><div><strong>رتبه‌بندی بر اساس سرعت رشد</strong><p>بازدید خام تنها معیار نیست</p></div></div>
-          </div>
+          <figure className="showcase" aria-label="پیش‌نمایش تصویری محصول با تصاویر نمونه">
+            <div className="showcase-topline"><span>CONTENT DISCOVERY</span><span className="live-label"><Icon name="trend" size={16} /> کشف الگوهای رشد</span></div>
+            <div className="showcase-stage">
+              <div className="reel-preview reel-preview-back">
+                <img src="/design/flowers.jpg" alt="چیدمان گل با نورپردازی سینمایی؛ تصویر نمونه" width="480" height="720" />
+                <span className="preview-category"><Icon name="instagram" size={16} /> لایف‌استایل</span>
+                <div className="preview-caption"><small>جزئیات، سوژه‌ی محتوا هستند</small><strong>از یک زاویه‌ی تازه</strong></div>
+              </div>
+              <div className="reel-preview reel-preview-front">
+                <img src="/design/coffee.jpg" alt="نمای نزدیک از آماده‌کردن قهوه؛ تصویر نمونه" width="640" height="900" fetchPriority="high" />
+                <span className="preview-category"><Icon name="instagram" size={16} /> آموزش قهوه</span>
+                <span className="preview-play" aria-hidden="true"><Icon name="play" size={28} weight="fill" /></span>
+                <div className="preview-caption"><small>یک موضوع، چندین ایده</small><strong>قصه از جزئیات شروع می‌شود.</strong><span dir="ltr">#coffee · #coffeebrewing</span></div>
+              </div>
+              <div className="insight-float">
+                <span className="insight-icon"><Icon name="sparkle" size={24} /></span>
+                <div><small>نمونه‌ی الگوی قابل تکرار</small><strong>نمای نزدیک + یک نکته‌ی کاربردی</strong><p>از کشف ریلز، تا ایده‌ی بعدی</p></div>
+              </div>
+              <div className="growth-float"><Icon name="trend" size={24} /><span>معیار انتخاب<strong>سرعت رشد محتوا</strong></span></div>
+            </div>
+            <figcaption className="showcase-note">پیش‌نمایش نمایشی · تصاویر و تحلیل نمونه هستند</figcaption>
+          </figure>
         </section>
-        <section className="workflow" aria-label="روش کار">
-          {[["۰۱", "موضوع از تو", "حوزه یا محصولت را به زبان خودت بنویس."], ["۰۲", "کشف و رتبه‌بندی از ما", "ریلزهای مرتبط بر اساس سرعت رشد مرتب می‌شوند."], ["۰۳", "ایده برای محتوای بعدی", "دلیل دیده‌شدن و الگوهای محتوا را بررسی کن."]].map(([n, title, desc]) => <article key={n}><span className="step-number">{n}</span><h2>{title}</h2><p>{desc}</p></article>)}
+        <section className="workflow-section" aria-labelledby="workflow-title">
+          <div className="workflow-heading"><div><p className="kicker">مسیر کشف</p><h2 id="workflow-title">سه قدم تا ایده‌ی بعدی.</h2></div><p>از یک موضوع مشخص، به الگوهایی که می‌توانی تکرار کنی.</p></div>
+          <div className="workflow">
+            {([
+              ["۰۱", "search", "موضوع از تو", "حوزه یا محصولت را به زبان خودت بنویس؛ هرچه مشخص‌تر، بهتر."],
+              ["۰۲", "trend", "کشف و رتبه‌بندی", "ریلزهای مرتبط را بر اساس سرعت رشدشان بررسی کن."],
+              ["۰۳", "idea", "ایده برای محتوای بعدی", "قلاب، قالب و دلیل دیده‌شدن را به یک الگوی قابل تکرار تبدیل کن."],
+            ] as const).map(([number, icon, title, description]) => (
+              <article key={number}><div className="workflow-card-head"><span className="workflow-icon"><Icon name={icon} size={26} /></span><span className="step-number">{number}</span></div><h3>{title}</h3><p>{description}</p></article>
+            ))}
+          </div>
         </section>
       </main>
-      <footer className="landing-footer"><span>InstaAssistant · از ترند، به ایده</span><span>دو جستجوی اولیه + امکان خرید اعتبار بیشتر</span></footer>
+      <footer className="landing-footer"><span dir="ltr">InstaAssistant <span className="footer-dot">/</span> CONTENT DISCOVERY STUDIO</span><span>کشف ریلزهای مرتبط، با نگاهی دقیق‌تر</span></footer>
     </div>
   );
 }
