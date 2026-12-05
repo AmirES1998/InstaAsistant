@@ -2,6 +2,7 @@ import { listSearches, purchasedCredits } from "@/lib/db.ts";
 import { presentSearch, remainingOf } from "@/lib/present.ts";
 import { formatPhone } from "@/lib/phone.ts";
 import { QUOTA_LIMIT } from "@/lib/constants.ts";
+import { isAdminPhone } from "@/lib/admin.ts";
 import { readSession } from "@/lib/session.ts";
 
 export const runtime = "nodejs";
@@ -14,6 +15,7 @@ export async function GET() {
   }
   return Response.json({
     phone: formatPhone(user.phone),
+    admin: isAdminPhone(user.phone),
     remaining: remainingOf(user),
     limit: QUOTA_LIMIT + purchasedCredits(user.id),
     freeCredits: QUOTA_LIMIT,

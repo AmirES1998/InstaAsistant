@@ -55,12 +55,69 @@ let database: Database.Database | null = null;
 export function getDb(): Database.Database {
   if (!database) {
     fs.mkdirSync(path.dirname(dbPath), { recursive: true });
-    database = new Database(dbPath);
-    database.pragma("journal_mode = WAL");
-    database.pragma("busy_timeout = 5000");
-    database.exec(fs.readFileSync(path.join(rootDir, "schema.sql"), "utf8"));
+    const next = new Database(dbPath);
+    try {
+      next.pragma("journal_mode = WAL");
+      next.pragma("busy_timeout = 5000");
+      next.exec(fs.readFileSync(path.join(rootDir, "schema.sql"), "utf8"));
+      migratePurchases(next);
+      next.exec("CREATE INDEX IF NOT EXISTS idx_purchases_review ON purchases (status, receipt_uploaded_at)");
+      database = next;
+    } catch (error) {
+      next.close();
+      throw error;
+    }
   }
   return database;
+}
+
+// Keep the rebuilt table aligned with the purchases definition in schema.sql.
+export function migratePurchases(db: Database.Database) {
+  const existing = db.prepare(
+    "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'purchases'",
+  ).get() as { sql: string } | undefined;
+  if (!existing) return;
+  const names = new Set(
+    (db.prepare("PRAGMA table_info(purchases)").all() as { name: string }[]).map((column) => column.name),
+  );
+  const ready = names.has("receipt_name")
+    && names.has("receipt_uploaded_at")
+    && existing.sql.includes("'reviewing'")
+    && existing.sql.includes("amount_toman >= 0");
+  if (ready) return;
+  const receiptName = names.has("receipt_name") ? "receipt_name" : "NULL";
+  const receiptAt = names.has("receipt_uploaded_at") ? "receipt_uploaded_at" : "NULL";
+  const upgrade = db.transaction(() => {
+    db.exec("DROP TABLE IF EXISTS purchases_next");
+    db.exec(`CREATE TABLE purchases_next (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      plan_id TEXT NOT NULL,
+      credits INTEGER NOT NULL CHECK (credits > 0),
+      amount_toman INTEGER NOT NULL CHECK (amount_toman >= 0),
+      provider TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'reviewing', 'paid', 'cancelled')),
+      idempotency_key TEXT NOT NULL,
+      provider_reference TEXT UNIQUE,
+      receipt_name TEXT,
+      receipt_uploaded_at TEXT,
+      created_at TEXT NOT NULL,
+      paid_at TEXT,
+      UNIQUE (user_id, idempotency_key)
+    )`);
+    db.exec(`INSERT INTO purchases_next (
+      id, user_id, plan_id, credits, amount_toman, provider, status, idempotency_key,
+      provider_reference, receipt_name, receipt_uploaded_at, created_at, paid_at
+    ) SELECT
+      id, user_id, plan_id, credits, amount_toman, provider, status, idempotency_key,
+      provider_reference, ${receiptName}, ${receiptAt}, created_at, paid_at
+    FROM purchases`);
+    db.exec("DROP TABLE purchases");
+    db.exec("ALTER TABLE purchases_next RENAME TO purchases");
+    db.exec("CREATE INDEX IF NOT EXISTS idx_purchases_user_status ON purchases (user_id, status)");
+    db.exec("CREATE INDEX IF NOT EXISTS idx_purchases_review ON purchases (status, receipt_uploaded_at)");
+  });
+  upgrade();
 }
 
 function stamp(): string {

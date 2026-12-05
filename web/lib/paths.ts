@@ -12,3 +12,4 @@ export function findRoot(): string {
 export const rootDir = findRoot();
 export const dbPath = process.env.INSTA_DB || path.join(rootDir, "data", "app.db");
 export const mediaDir = process.env.INSTA_MEDIA || path.join(rootDir, "data", "media");
+export const receiptDir = process.env.INSTA_RECEIPTS || path.join(path.dirname(dbPath), "receipts");
