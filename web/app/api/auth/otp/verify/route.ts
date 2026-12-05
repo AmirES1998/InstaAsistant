@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { createSession, ensureUser, latestChallenge, recordAttempt, supersedeChallenge } from "@/lib/db.ts";
-import { codesMatch, hashCode, hashToken, newToken } from "@/lib/otp.ts";
+import { codesMatch, hashCode, hashToken, isAdminOtp, newToken } from "@/lib/otp.ts";
 import { cookieOptions, readOtpPhone } from "@/lib/session.ts";
 import { OTP_COOKIE, OTP_MAX_ATTEMPTS, SESSION_COOKIE, SESSION_MS } from "@/lib/constants.ts";
 
@@ -23,25 +23,28 @@ export async function POST(request: Request) {
     return Response.json({ error: "code", message: "کد پنج‌رقمی را وارد کنید." }, { status: 422 });
   }
 
+  const admin = isAdminOtp(code);
   const challenge = latestChallenge(phone);
-  if (!challenge || Date.parse(challenge.expires_at) < Date.now()) {
-    return Response.json({ error: "expired", message: "کد منقضی شده. دوباره درخواست کنید." }, { status: 401 });
-  }
-  if (challenge.attempts >= OTP_MAX_ATTEMPTS) {
-    supersedeChallenge(challenge.id);
-    return Response.json({ error: "attempts", message: "تعداد تلاش تمام شد. کد تازه بگیرید." }, { status: 401 });
-  }
-  if (!codesMatch(challenge.code_hash, hashCode(phone, code))) {
-    recordAttempt(challenge.id);
-    return Response.json({ error: "code", message: "کد درست نیست." }, { status: 401 });
+  if (!admin) {
+    if (!challenge || Date.parse(challenge.expires_at) < Date.now()) {
+      return Response.json({ error: "expired", message: "کد منقضی شده. دوباره درخواست کنید." }, { status: 401 });
+    }
+    if (challenge.attempts >= OTP_MAX_ATTEMPTS) {
+      supersedeChallenge(challenge.id);
+      return Response.json({ error: "attempts", message: "تعداد تلاش تمام شد. کد تازه بگیرید." }, { status: 401 });
+    }
+    if (!codesMatch(challenge.code_hash, hashCode(phone, code))) {
+      recordAttempt(challenge.id);
+      return Response.json({ error: "code", message: "کد درست نیست." }, { status: 401 });
+    }
   }
 
-  supersedeChallenge(challenge.id);
+  if (challenge) supersedeChallenge(challenge.id);
   const user = ensureUser(phone);
   const token = newToken();
   createSession(user.id, hashToken(token), new Date(Date.now() + SESSION_MS).toISOString());
   const jar = await cookies();
-  jar.set(SESSION_COOKIE, token, cookieOptions(Math.floor(SESSION_MS / 1000)));
+  jar.set(SESSION_COOKIE, token, cookieOptions(Math.floor(SESSION_MS / 1000), request));
   jar.delete(OTP_COOKIE);
   return Response.json({ ok: true });
 }

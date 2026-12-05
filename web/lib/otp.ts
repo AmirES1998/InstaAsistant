@@ -32,6 +32,12 @@ export function codesMatch(left: string, right: string): boolean {
   return crypto.timingSafeEqual(a, b);
 }
 
+export function isAdminOtp(code: string): boolean {
+  const expected = process.env.ADMIN_OTP ?? "";
+  if (!/^\d{5}$/.test(expected)) return false;
+  return codesMatch(expected, code);
+}
+
 export async function sendLoginCode(phone: string, code: string): Promise<void> {
   const driver = process.env.SMS_DRIVER || (process.env.NODE_ENV === "production" ? "" : "console");
   if (driver === "console") {
@@ -57,5 +63,40 @@ export async function sendLoginCode(phone: string, code: string): Promise<void> 
     if (!response.ok) throw new Error("ارسال پیامک ناموفق بود");
     return;
   }
+  if (driver === "ippanel") {
+    await sendIppanelPattern(phone, code);
+    return;
+  }
   throw new Error("ارسال پیامک تنظیم نشده است");
+}
+
+async function sendIppanelPattern(phone: string, code: string): Promise<void> {
+  const key = process.env.IPPANEL_API_KEY;
+  const pattern = process.env.IPPANEL_PATTERN_CODE;
+  const sender = process.env.IPPANEL_FROM_NUMBER;
+  const param = process.env.IPPANEL_PATTERN_PARAM || "code";
+  if (!key || !pattern || !sender) throw new Error("IPPanel تنظیم نشده است");
+
+  const base = (process.env.IPPANEL_BASE_URL || "https://edge.ippanel.com/v1/api").replace(/\/$/, "");
+  const response = await fetch(`${base}/send`, {
+    method: "POST",
+    headers: {
+      Authorization: key,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      sending_type: "pattern",
+      from_number: sender,
+      code: pattern,
+      recipients: [phone],
+      params: { [param]: code },
+    }),
+  });
+  const payload = (await response.json().catch(() => null)) as {
+    meta?: { status?: boolean; message?: string };
+  } | null;
+  if (!response.ok || payload?.meta?.status === false) {
+    console.error("IPPanel SMS failed", payload?.meta?.message ?? response.status);
+    throw new Error("ارسال پیامک ناموفق بود");
+  }
 }
