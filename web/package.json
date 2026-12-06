@@ -8,7 +8,7 @@
     "payment:approve": "node --import tsx scripts/approve-payment.ts",
     "build": "next build",
     "start": "next start",
-    "test": "node --import tsx --test lib/phone.test.ts lib/quota.test.ts lib/billing.test.ts lib/otp.test.ts lib/id.test.ts lib/activity.test.ts"
+    "test": "node --import tsx --test lib/phone.test.ts lib/quota.test.ts lib/billing.test.ts lib/otp.test.ts lib/id.test.ts lib/activity.test.ts middleware.test.ts"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
