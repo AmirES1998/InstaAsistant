@@ -44,7 +44,7 @@ export default async function PlansPage() {
     <div className="plans-grid">{PLANS.map(plan => <article className={`plan-card ${plan.credits === 20 ? "featured" : ""}`} key={plan.id}>
       <p className="kicker">{plan.title}</p><h2>{new Intl.NumberFormat("fa-IR").format(plan.credits)} <span>درخواست ترندیابی</span></h2>
       <p className="plan-price">{formatToman(plan.amountToman)}</p>
-      <ul><li>کشف و رتبه‌بندی ریلزهای مرتبط</li><li>تحلیل محتوا و الگوهای قابل تکرار</li><li>اضافه‌شدن به اعتبار باقی‌مانده</li></ul>
+      <ul><li>کشف و رتبه‌بندی ریلزهای مرتبط</li><li>تحلیل همه ریلزهای گزارش؛ با پرداخت این پلن باز می‌شود</li><li>اضافه‌شدن به اعتبار باقی‌مانده</li></ul>
       <PurchaseButton planId={plan.id} enabled={enabled} cardEnabled={cardEnabled} />
     </article>)}</div>
     </PromoPurchaseProvider>

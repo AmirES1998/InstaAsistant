@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 
 import requests
 
-from poc import HashtagExpansionError, ScrapeError, run_search
+from poc import HashtagExpansionError, ScrapeError, expand_hashtags, run_search
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("INSTA_DB") or os.path.join(ROOT, "data", "app.db")
@@ -20,12 +20,18 @@ def now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+FREE_ANALYSIS_LIMIT = 6
+
+
 def connect() -> sqlite3.Connection:
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
     con = sqlite3.connect(DB_PATH, timeout=5)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA journal_mode=WAL")
     con.execute("PRAGMA busy_timeout=5000")
+    columns = {row[1] for row in con.execute("PRAGMA table_info(searches)")}
+    if columns and "tier" not in columns:
+        con.execute("ALTER TABLE searches ADD COLUMN tier TEXT NOT NULL DEFAULT 'free'")
     return con
 
 
@@ -119,19 +125,49 @@ def save_remote_image(search_id: str, reel_id: str, url: str) -> str | None:
         return None
 
 
-def fixture_result(search_id: str, topic: str) -> dict:
+def fixture_beat(stage: str) -> None:
     delay = float(os.environ.get("FIXTURE_DELAY_MS") or "0") / 1000
-    mode = os.environ.get("FIXTURE_FAIL") or ""
-    for stage in ("hashtags", "scrape", "rank", "analyze"):
+    if delay:
+        time.sleep(delay)
+    if (os.environ.get("FIXTURE_FAIL") or "") != stage:
+        return
+    if stage == "hashtags":
+        raise HashtagExpansionError("fixture")
+    raise ScrapeError("fixture")
+
+
+def stored_hashtags(raw: str | None) -> list[str]:
+    if not raw:
+        return []
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        return []
+    if not isinstance(data, list):
+        return []
+    return [str(tag).strip() for tag in data if str(tag).strip()]
+
+
+def hold_for_review(search_id: str, hashtags: list[str]) -> None:
+    with connect() as con:
+        con.execute(
+            """
+            UPDATE searches
+            SET status = 'review', stage = 'hashtags', hashtags = ?, updated_at = ?
+            WHERE id = ? AND status IN ('queued', 'running')
+            """,
+            (json.dumps(hashtags, ensure_ascii=False), now(), search_id),
+        )
+
+
+def fixture_result(search_id: str, topic: str, hashtags: list[str]) -> dict:
+    for stage in ("scrape", "rank", "analyze"):
         set_stage(search_id, stage)
-        if delay:
-            time.sleep(delay)
-        if mode == stage:
-            if stage == "hashtags":
-                raise HashtagExpansionError("fixture")
-            raise ScrapeError("fixture")
+        fixture_beat(stage)
+    primary = hashtags[0]
+    secondary = hashtags[1] if len(hashtags) > 1 else primary
     return {
-        "hashtags": ["ترند", "محتوا"],
+        "hashtags": hashtags,
         "brief": {
             "summary": f"در «{topic}» ریلزهایی جلو هستند که محصول را در سه ثانیه اول، بدون مقدمه، نشان می‌دهند.",
             "patterns": [
@@ -147,7 +183,7 @@ def fixture_result(search_id: str, topic: str) -> dict:
                 "caption": "سه ثانیه اول فقط محصول است. متن دعوت به ذخیره زیر آن می‌آید.",
                 "title": "نمونه اول",
                 "owner": "studio.sample",
-                "tag": "#ترند",
+                "tag": f"#{primary}",
                 "views": 184000,
                 "likes": 6200,
                 "comments": 410,
@@ -169,7 +205,7 @@ def fixture_result(search_id: str, topic: str) -> dict:
                 "caption": "مقایسه دو حالت در یک قاب. سوال آخر کپشن کامنت می‌گیرد.",
                 "title": "نمونه دوم",
                 "owner": "atelier.sample",
-                "tag": "#محتوا",
+                "tag": f"#{secondary}",
                 "views": 96000,
                 "likes": 2400,
                 "comments": 860,
@@ -191,7 +227,7 @@ def fixture_result(search_id: str, topic: str) -> dict:
                 "caption": "پشت‌صحنه کوتاه ساخت. تحلیل این مورد فقط از روی متن است.",
                 "title": "نمونه سوم",
                 "owner": "bench.sample",
-                "tag": "#ترند",
+                "tag": f"#{primary}",
                 "views": 42000,
                 "likes": 980,
                 "comments": 70,
@@ -213,7 +249,7 @@ def fixture_result(search_id: str, topic: str) -> dict:
                 "caption": "معرفی ساده خدمات. این ریلز پایین‌تر از آستانه تحلیل ویدیو است.",
                 "title": "نمونه چهارم",
                 "owner": "desk.sample",
-                "tag": "#محتوا",
+                "tag": f"#{secondary}",
                 "views": 12000,
                 "likes": 300,
                 "comments": 18,
@@ -323,22 +359,40 @@ def main() -> int:
         return 2
     search_id = sys.argv[1]
     with connect() as con:
-        row = con.execute("SELECT topic, status FROM searches WHERE id = ?", (search_id,)).fetchone()
+        row = con.execute(
+            "SELECT topic, status, tier, hashtags FROM searches WHERE id = ?", (search_id,)
+        ).fetchone()
     if row is None:
         print("search not found", file=sys.stderr)
         return 1
-    if row["status"] in ("succeeded", "failed"):
+    if row["status"] in ("succeeded", "failed", "review"):
         return 0
 
     fixture = os.environ.get("PIPELINE_MODE") == "fixture"
+    tags = stored_hashtags(row["hashtags"])
     try:
+        if not tags:
+            set_stage(search_id, "hashtags")
+            if fixture:
+                fixture_beat("hashtags")
+                tags = ["ترند", "محتوا"]
+            else:
+                tags = expand_hashtags(row["topic"])
+            hold_for_review(search_id, tags)
+            return 0
         if fixture:
-            result = fixture_result(search_id, row["topic"])
+            result = fixture_result(search_id, row["topic"], tags)
         else:
-            result = run_search(row["topic"], on_stage=lambda stage: set_stage(search_id, stage))
+            result = run_search(
+                row["topic"],
+                on_stage=lambda stage: set_stage(search_id, stage),
+                analyze_top=FREE_ANALYSIS_LIMIT,
+                hashtags=tags,
+            )
         persist(search_id, result, fixture)
         return 0
     except HashtagExpansionError:
+        traceback.print_exc()
         fail(search_id, "ساخت هشتگ انجام نشد. سهمیه این جستجو برگردانده شد.", True)
         return 0
     except ScrapeError:

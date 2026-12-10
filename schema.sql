@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS searches (
   error TEXT,
   idempotency_key TEXT NOT NULL,
   quota_refunded INTEGER NOT NULL DEFAULT 0,
+  tier TEXT NOT NULL DEFAULT 'free' CHECK (tier IN ('free', 'paid')),
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   UNIQUE (user_id, idempotency_key)

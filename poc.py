@@ -1,5 +1,7 @@
+from concurrent.futures import ThreadPoolExecutor
 import html
 import os
+import threading
 from datetime import datetime, timezone
 from typing import Callable, List
 import requests
@@ -79,18 +81,63 @@ assert not _usable_model("gemini-2.5-flash-image")
 
 def _model_blocked(exc: BaseException) -> bool:
     code = getattr(exc, "code", None)
-    if code in (403, 404, 429):
+    if code in (403, 404, 429, 503):
         return True
     return str(getattr(exc, "status", "") or "").upper() in {
         "RESOURCE_EXHAUSTED",
         "PERMISSION_DENIED",
         "NOT_FOUND",
+        "UNAVAILABLE",
     }
 
 
 assert _model_blocked(type("E", (), {"code": 429, "status": "RESOURCE_EXHAUSTED"})())
 assert _model_blocked(type("E", (), {"code": 403, "status": "Forbidden"})())
+assert _model_blocked(type("E", (), {"code": 503, "status": "UNAVAILABLE"})())
 assert not _model_blocked(type("E", (), {"code": 400, "status": "INVALID_ARGUMENT"})())
+
+
+def _key_dead(exc: BaseException) -> bool:
+    code = getattr(exc, "code", None)
+    if code == 401:
+        return True
+    return str(getattr(exc, "status", "") or "").upper() == "UNAUTHENTICATED"
+
+
+def _parse_keys(*parts: str) -> list[str]:
+    seen: list[str] = []
+    for part in parts:
+        for key in part.replace("\n", ",").split(","):
+            key = key.strip()
+            if key and key not in seen:
+                seen.append(key)
+    return seen
+
+
+def _gemini_keys() -> list[str]:
+    return _parse_keys(os.getenv("GEMINI_API_KEY") or "", os.getenv("GEMINI_API_KEYS") or "")
+
+
+def _apify_tokens() -> list[str]:
+    return _parse_keys(os.getenv("APIFY_API_TOKEN") or "", os.getenv("APIFY_API_TOKENS") or "")
+
+
+def _apify_key_blocked(exc: BaseException) -> bool:
+    status = getattr(exc, "status_code", None)
+    if not isinstance(status, int):
+        status = getattr(exc, "code", None)
+    return status in (401, 402, 403, 429)
+
+
+assert _apify_key_blocked(type("E", (), {"status_code": 402})())
+assert _apify_key_blocked(type("E", (), {"status_code": 429})())
+assert not _apify_key_blocked(type("E", (), {"status_code": 400})())
+
+
+assert _parse_keys("a", "b, a, c") == ["a", "b", "c"]
+assert _parse_keys("", "k1,k2") == ["k1", "k2"]
+assert _key_dead(type("E", (), {"code": 401, "status": "UNAUTHENTICATED"})())
+assert not _key_dead(type("E", (), {"code": 429, "status": "RESOURCE_EXHAUSTED"})())
 
 
 def _video_url(item: dict) -> str:
@@ -160,16 +207,24 @@ _VIDEO_TYPES = {"video/mp4", "video/webm", "video/quicktime"}
 
 class InstagramTrendHunterPoC:
     def __init__(self):
-        self.gemini_key = os.getenv("GEMINI_API_KEY")
-        self.apify_token = os.getenv("APIFY_API_TOKEN")
+        self.gemini_keys = _gemini_keys()
+        self.apify_tokens = _apify_tokens()
 
-        if not self.gemini_key or not self.apify_token:
+        if not self.gemini_keys or not self.apify_tokens:
             raise ValueError(
-                "لطفاً متغیرهای GEMINI_API_KEY و APIFY_API_TOKEN را تنظیم کنید."
+                "لطفاً GEMINI_API_KEY یا GEMINI_API_KEYS و APIFY_API_TOKEN یا APIFY_API_TOKENS را تنظیم کنید."
             )
 
-        self.ai_client = genai.Client(api_key=self.gemini_key)
-        self.apify_client = ApifyClient(self.apify_token)
+        self._key_i = 0
+        self._apify_i = 0
+        self._lock = threading.Lock()
+        self.ai_client = genai.Client(api_key=self.gemini_keys[0])
+        self.apify_client = ApifyClient(self.apify_tokens[0])
+        self.models = self._models_for_key()
+
+    def _use_key(self, index: int) -> None:
+        self._key_i = index
+        self.ai_client = genai.Client(api_key=self.gemini_keys[index])
         self.models = self._models_for_key()
 
     def _models_for_key(self) -> list[str]:
@@ -198,21 +253,44 @@ class InstagramTrendHunterPoC:
 
     def _generate(self, contents, config):
         last: BaseException | None = None
-        while self.models:
-            model = self.models[0]
+        while True:
+            with self._lock:
+                if not self.models:
+                    nxt_key = self._key_i + 1
+                    if nxt_key >= len(self.gemini_keys):
+                        break
+                    console.print(
+                        f"[yellow]کلید {self._key_i + 1} پاسخی نداد. سوییچ به کلید {nxt_key + 1} از {len(self.gemini_keys)}[/yellow]"
+                    )
+                    self._use_key(nxt_key)
+                if not self.models:
+                    continue
+                key_i = self._key_i
+                client = self.ai_client
+                model = self.models[0]
+
             try:
-                return self.ai_client.models.generate_content(
+                return client.models.generate_content(
                     model=model, contents=contents, config=config
                 )
             except Exception as exc:
-                if not _model_blocked(exc):
+                if not _model_blocked(exc) and not _key_dead(exc):
                     raise
                 last = exc
-                self.models.pop(0)
-                nxt = self.models[0] if self.models else "—"
-                console.print(
-                    f"[yellow]مدل {model} مسدود است ({getattr(exc, 'code', '?')}). سوییچ به {nxt}[/yellow]"
-                )
+                with self._lock:
+                    if self._key_i != key_i:
+                        continue
+                    if _key_dead(exc):
+                        self.models.clear()
+                        console.print(
+                            f"[yellow]کلید {self._key_i + 1} رد شد ({getattr(exc, 'code', '?')}).[/yellow]"
+                        )
+                    elif self.models and self.models[0] == model:
+                        self.models.pop(0)
+                        nxt = self.models[0] if self.models else "—"
+                        console.print(
+                            f"[yellow]مدل {model} مسدود است ({getattr(exc, 'code', '?')}). سوییچ به {nxt}[/yellow]"
+                        )
         raise last if last else RuntimeError("هیچ مدلی تنظیم نشده")
 
     def expand_topic_to_hashtags(self, topic: str, count: int = 3) -> List[str]:
@@ -257,13 +335,32 @@ class InstagramTrendHunterPoC:
         }
 
         # اجرای اکتور رسمی Instagram Hashtag Scraper
-        run = self.apify_client.actor("apify/instagram-hashtag-scraper").call(
-            run_input=run_input
-        )
-
-        if run is None:
-            console.print("[red]اجرای Apify نتیجه‌ای برنگرداند.[/red]")
-            return []
+        last: BaseException | None = None
+        run = None
+        while True:
+            try:
+                run = self.apify_client.actor("apify/instagram-hashtag-scraper").call(
+                    run_input=run_input
+                )
+            except Exception as exc:
+                if not _apify_key_blocked(exc):
+                    raise
+                last = exc
+                run = None
+            if run is not None:
+                break
+            # shortcut: call که None برگرداند یعنی پاسخی نیامده؛ اگر اجرا هنوز زنده باشد توکن بعدی اجرای دوم می‌سازد.
+            nxt = self._apify_i + 1
+            if nxt >= len(self.apify_tokens):
+                if last:
+                    raise last
+                console.print("[red]اجرای Apify نتیجه‌ای برنگرداند.[/red]")
+                return []
+            console.print(
+                f"[yellow]توکن Apify {self._apify_i + 1} پاسخی نداد. سوییچ به توکن {nxt + 1} از {len(self.apify_tokens)}[/yellow]"
+            )
+            self._apify_i = nxt
+            self.apify_client = ApifyClient(self.apify_tokens[nxt])
 
         raw_items = list(
             self.apify_client.dataset(run.default_dataset_id).iterate_items()
@@ -424,7 +521,7 @@ def _download_video(url: str) -> tuple[bytes, str] | None:
     if not url:
         return None
     try:
-        with requests.get(url, timeout=40, stream=True) as resp:
+        with requests.get(url, timeout=(10, 25), stream=True) as resp:
             resp.raise_for_status()
             mime = (resp.headers.get("Content-Type") or "video/mp4").split(";")[0].strip()
             if mime not in _VIDEO_TYPES:
@@ -445,10 +542,23 @@ def _download_video(url: str) -> tuple[bytes, str] | None:
         return None
 
 
+def expand_hashtags(topic: str, count: int = 2) -> List[str]:
+    """هشتگ‌های موضوع. شکست این‌جا هنوز به Apify نرسیده است."""
+    try:
+        tags = InstagramTrendHunterPoC().expand_topic_to_hashtags(topic, count=count)
+    except Exception as exc:
+        raise HashtagExpansionError(str(exc)) from exc
+    tags = [tag for tag in tags if tag]
+    if not tags:
+        raise HashtagExpansionError("empty")
+    return tags
+
+
 def run_search(
     topic: str,
     on_stage: Callable[[str], None] | None = None,
-    analyze_top: int = 5,
+    analyze_top: int | None = 6,
+    hashtags: List[str] | None = None,
 ) -> dict:
     """جستجوی کامل برای رابط کاربری. شکست هشتگ قبل از Apify جدا برمی‌گردد."""
     hunter = InstagramTrendHunterPoC()
@@ -457,11 +567,15 @@ def run_search(
         if on_stage:
             on_stage(name)
 
-    stage("hashtags")
-    try:
-        hashtags = hunter.expand_topic_to_hashtags(topic, count=2)
-    except Exception as exc:
-        raise HashtagExpansionError(str(exc)) from exc
+    if not hashtags:
+        stage("hashtags")
+        try:
+            hashtags = hunter.expand_topic_to_hashtags(topic, count=2)
+        except Exception as exc:
+            raise HashtagExpansionError(str(exc)) from exc
+        hashtags = [tag for tag in hashtags if tag]
+        if not hashtags:
+            raise HashtagExpansionError("empty")
 
     stage("scrape")
     try:
@@ -473,12 +587,20 @@ def run_search(
     reels = hunter.rank_viral_reels(raw_reels)
 
     stage("analyze")
-    for reel in reels[:analyze_top]:
-        reel["analysis"] = hunter.analyze_reel(topic, reel)
+    chosen = reels if analyze_top is None else reels[:analyze_top]
+    brief = None
+    if chosen:
+        with ThreadPoolExecutor(max_workers=min(len(chosen) + 1, 7)) as pool:
+            analysis_futures = [
+                pool.submit(hunter.analyze_reel, topic, reel) for reel in chosen
+            ]
+            brief_future = pool.submit(hunter.brief_niche, topic, hashtags, chosen)
+            for reel, future in zip(chosen, analysis_futures):
+                reel["analysis"] = future.result()
+            brief = brief_future.result()
     for reel in reels:
         reel.pop("video_url", None)
 
-    brief = hunter.brief_niche(topic, hashtags, reels[:analyze_top]) if reels else None
     return {"hashtags": hashtags, "brief": brief, "reels": reels}
 
 

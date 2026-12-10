@@ -16,14 +16,14 @@ function when(value: string | null) {
 }
 
 const searchStatus: Record<string, string> = {
-  queued: "در صف", running: "در حال اجرا", succeeded: "موفق", failed: "ناموفق",
+  queued: "در صف", running: "در حال اجرا", review: "بازبینی هشتگ", succeeded: "موفق", failed: "ناموفق",
 };
 const purchaseStatus: Record<string, string> = {
   pending: "در انتظار فیش", reviewing: "در حال بررسی", paid: "موفق", cancelled: "لغو",
 };
 const badge: Record<string, string> = {
   succeeded: "succeeded", paid: "succeeded", failed: "failed", cancelled: "failed",
-  running: "running", reviewing: "running", queued: "queued", pending: "queued",
+  running: "running", reviewing: "running", review: "queued", queued: "queued", pending: "queued",
 };
 const kindLabel: Record<ActivityKind, string> = {
   join: "عضویت", login: "ورود", search: "جستجو", purchase: "خرید",

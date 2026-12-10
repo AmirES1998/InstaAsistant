@@ -31,7 +31,7 @@ export function startWorker(searchId: string): void {
   child.on("exit", () => {
     running.delete(searchId);
     const row = getSearchById(searchId);
-    if (!row || row.status === "succeeded" || row.status === "failed") return;
+    if (!row || row.status === "succeeded" || row.status === "failed" || row.status === "review") return;
     const refund = !row.stage || row.stage === "queued" || row.stage === "hashtags";
     const message = refund
       ? "پردازش ناتمام ماند. سهمیه این جستجو برگردانده شد."

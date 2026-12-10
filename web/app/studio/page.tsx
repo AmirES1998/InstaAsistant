@@ -10,13 +10,14 @@ import { Icon } from "@/components/Icon.tsx";
 type SearchItem = {
   id: string;
   topic: string;
-  status: "queued" | "running" | "succeeded" | "failed";
+  status: "queued" | "running" | "review" | "succeeded" | "failed";
   createdAt: string;
 };
 
 const STATUS: Record<SearchItem["status"], string> = {
   queued: "در صف",
   running: "در حال پردازش",
+  review: "بازبینی هشتگ",
   succeeded: "آماده",
   failed: "ناموفق",
 };
@@ -128,7 +129,7 @@ export default function StudioPage() {
         {!ready ? <p className="quiet" role="status">در حال دریافت جستجوها…</p> : null}
           {ready && !searches.length ? <div className="empty-state"><span><Icon name="stack" size={28} /></span><h3>اولین گزارش تو، همین‌جا</h3><p>با جستجوی یک موضوع، گزارش آن همین‌جا ذخیره می‌شود.</p></div> : null}
           </section></section>
-          <aside className="studio-guide"><span className="guide-emblem"><Icon name="idea" size={29} /></span><p className="kicker">از جستجو چه می‌گیری؟</p><h2>کمتر جستجو کن،<br />دقیق‌تر ایده بگیر.</h2><ol>{[["هشتگ‌های مرتبط", "موضوعت به مسیرهای جستجوی مرتبط تبدیل می‌شود."], ["ریلزهای رتبه‌بندی‌شده", "سرعت رشد کمک می‌کند محتوای رو‌به‌رشد را پیدا کنی."], ["تحلیل قابل استفاده", "قلاب ویدیو، قالب محتوا و دلیل دیده‌شدن را ببین."]].map(([title, description]) => <li key={title}><strong>{title}</strong><p>{description}</p></li>)}</ol><div className="guide-note">بهتر است موضوع مشخص باشد؛ «کفش چرم دست‌دوز» از «مد» دقیق‌تر است.</div></aside></div>
+          <aside className="studio-guide"><span className="guide-emblem"><Icon name="idea" size={29} /></span><p className="kicker">از جستجو چه می‌گیری؟</p><h2>کمتر جستجو کن،<br />دقیق‌تر ایده بگیر.</h2><ol>{[["هشتگ‌های مرتبط", "هشتگ‌ها ساخته می‌شوند و قبل از جمع‌آوری ریلز می‌توانی آن‌ها را ویرایش یا اضافه کنی."], ["ریلزهای رتبه‌بندی‌شده", "سرعت رشد کمک می‌کند محتوای رو‌به‌رشد را پیدا کنی."], ["تحلیل شش ریلز اول", "در دو درخواست رایگان قلاب، قالب و دلیل دیده‌شدن شش ریلز اول را می‌بینی. تحلیل بقیه با تهیه پلن باز می‌شود."]].map(([title, description]) => <li key={title}><strong>{title}</strong><p>{description}</p></li>)}</ol><div className="guide-note">بهتر است موضوع مشخص باشد؛ «کفش چرم دست‌دوز» از «مد» دقیق‌تر است.</div></aside></div>
       </main>
     </>
   );

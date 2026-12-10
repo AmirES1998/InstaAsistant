@@ -116,7 +116,12 @@ textarea.field { min-height: 156px; resize: vertical; }
 .history small { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 11px; flex-shrink: 0; }
 .status-badge { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 7px; background: var(--soft); font-size: 11px; }
 .status-succeeded { background: #85dec012; color: #91e7c9; }
-.status-queued, .status-running { background: #c4a4ff12; color: var(--accent); }
+.status-queued, .status-running, .status-review { background: #c4a4ff12; color: var(--accent); }
+.tag-editor { display: grid; gap: 10px; margin-top: 22px; max-width: 640px; }
+.tag-editor > p { margin: 0; color: var(--muted); font-size: 14px; }
+.tag-row { display: flex; gap: 8px; align-items: center; }
+.tag-row .field { margin-top: 0; }
+.tag-editor .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .status-failed { background: #f687a316; color: #ffa8b9; }
 .empty-state { text-align: center; padding: 32px 22px; margin-top: 18px; border: 1px dashed #ffffff22; border-radius: 18px; background: #ffffff02; }
 .empty-state > span { display: inline-flex; padding: 12px; border: 1px solid var(--line); border-radius: 16px; color: var(--accent); margin-bottom: 14px; }
@@ -171,6 +176,12 @@ textarea.field { min-height: 156px; resize: vertical; }
 .analysis p { margin: 5px 0 0; font-size: 13px; line-height: 1.95; }
 .analysis .source { margin: 0; color: var(--mint); font-size: 10px; }
 .analysis .repeatable-pattern { padding: 14px; background: #c4a4ff09; border: 1px solid #c4a4ff20; border-radius: 12px; }
+.creation-prompt pre { margin: 8px 0 0; max-height: 180px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: #ffffff04; color: var(--muted); font: inherit; font-size: 12px; line-height: 1.8; }
+.creation-prompt .text-button { margin-top: 6px; padding-inline: 0; }
+.analysis-lock { position: relative; }
+.analysis-ghost { filter: blur(6px); opacity: 0.7; user-select: none; pointer-events: none; }
+.lock-cta { position: absolute; z-index: 1; top: 50%; left: 16px; right: 16px; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 14px; border: 1px solid #c4a4ff66; border-radius: 12px; background: #161222f2; color: #fff; text-align: center; text-decoration: none; font-size: 13px; line-height: 1.8; }
+.card.is-locked { border-color: #c4a4ff2e; }
 details { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 9px; font-size: 13px; }
 summary { color: var(--muted); cursor: pointer; padding: 6px 0; min-height: 34px; }
 details p { margin: 8px 0 0; max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); }

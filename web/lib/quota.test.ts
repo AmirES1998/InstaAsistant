@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "insta-quota-"));
 process.env.INSTA_DB = path.join(dir, "app.db");
 
-const { ensureUser, failSearch, findUserById, getDb, reserveSearch } = await import("./db.ts");
+const { confirmHashtags, ensureUser, failSearch, findUserById, getDb, reserveSearch } = await import("./db.ts");
 
 function finish(id: string) {
   getDb().prepare("UPDATE searches SET status = 'succeeded' WHERE id = ?").run(id);
@@ -27,6 +27,30 @@ test("two lifetime searches then refusal", () => {
   assert.equal(third.ok, false);
   if (!third.ok) assert.equal(third.error, "quota");
   assert.equal(findUserById(user.id)?.searches_used, 2);
+});
+
+test("hashtag review blocks the next search until confirm", () => {
+  const user = ensureUser("+989120000006");
+  const reserved = reserveSearch(user.id, "چرم", "review-1");
+  assert.equal(reserved.ok, true);
+  if (!reserved.ok) return;
+  getDb()
+    .prepare("UPDATE searches SET status = 'review', stage = 'hashtags', hashtags = ? WHERE id = ?")
+    .run(JSON.stringify(["قدیمی"]), reserved.search.id);
+  const blocked = reserveSearch(user.id, "چرم نو", "review-2");
+  assert.equal(blocked.ok, false);
+  if (!blocked.ok) assert.equal(blocked.error, "active");
+  const confirmed = confirmHashtags(reserved.search.id, user.id, ["کفش_چرم"]);
+  assert.equal(confirmed.ok, true);
+  if (!confirmed.ok) return;
+  assert.equal(confirmed.search.status, "queued");
+  assert.equal(confirmed.search.hashtags, JSON.stringify(["کفش_چرم"]));
+  const again = confirmHashtags(reserved.search.id, user.id, ["دیگر"]);
+  assert.equal(again.ok, true);
+  if (again.ok) assert.equal(again.search.hashtags, JSON.stringify(["کفش_چرم"]));
+  assert.deepEqual(confirmHashtags(reserved.search.id, "not-a-user", ["کفش_چرم"]), { ok: false, error: "missing" });
+  finish(reserved.search.id);
+  assert.deepEqual(confirmHashtags(reserved.search.id, user.id, ["کفش_چرم"]), { ok: false, error: "state" });
 });
 
 test("a running search blocks the next one", () => {
@@ -71,7 +95,10 @@ test("only paid purchases extend quota and preserve refunds", () => {
   for (let i = 0; i < 2; i++) {
     const result = reserveSearch(user.id, "موضوع آزمایشی", `free-${i}`);
     assert.equal(result.ok, true);
-    if (result.ok) finish(result.search.id);
+    if (result.ok) {
+      assert.equal(result.search.tier, "free");
+      finish(result.search.id);
+    }
   }
   assert.deepEqual(reserveSearch(user.id, "موضوع آزمایشی", "no-credit"), {ok: false, error: "quota"});
   insert.run("paid-order", user.id, "paid", "paid-key", new Date().toISOString());
@@ -85,7 +112,10 @@ test("only paid purchases extend quota and preserve refunds", () => {
   for (let i = 0; i < 10; i++) {
     const result = reserveSearch(user.id, "موضوع آزمایشی", `paid-${i}`);
     assert.equal(result.ok, true);
-    if (result.ok) finish(result.search.id);
+    if (result.ok) {
+      assert.equal(result.search.tier, "paid");
+      finish(result.search.id);
+    }
   }
   assert.deepEqual(reserveSearch(user.id, "موضوع آزمایشی", "exhausted"), {ok: false, error: "quota"});
   insert.run("second-paid-order", user.id, "paid", "second-paid-key", new Date().toISOString());

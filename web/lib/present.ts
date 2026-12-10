@@ -25,6 +25,7 @@ export function presentSearch(row: SearchRow, reels?: ReelRow[]) {
     hashtags: parseJson<string[]>(row.hashtags) ?? [],
     brief: parseJson<{ summary: string; patterns: string[] }>(row.brief),
     createdAt: row.created_at,
+    tier: row.tier === "paid" ? "paid" : "free",
     reels: reels?.map(presentReel),
   };
 }

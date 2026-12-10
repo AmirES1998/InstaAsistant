@@ -1,5 +1,7 @@
 import crypto from "crypto";
 import fs from "fs";
+import http from "node:http";
+import https from "node:https";
 import path from "path";
 import { rootDir } from "./paths.ts";
 
@@ -78,25 +80,106 @@ async function sendIppanelPattern(phone: string, code: string): Promise<void> {
   if (!key || !pattern || !sender) throw new Error("IPPanel تنظیم نشده است");
 
   const base = (process.env.IPPANEL_BASE_URL || "https://edge.ippanel.com/v1/api").replace(/\/$/, "");
-  const response = await fetch(`${base}/send`, {
-    method: "POST",
-    headers: {
-      Authorization: key,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      sending_type: "pattern",
-      from_number: sender,
-      code: pattern,
-      recipients: [phone],
-      params: { [param]: code },
-    }),
-  });
-  const payload = (await response.json().catch(() => null)) as {
-    meta?: { status?: boolean; message?: string };
-  } | null;
-  if (!response.ok || payload?.meta?.status === false) {
+  const response = await postJson(`${base}/send`, {
+    Authorization: key,
+    "Content-Type": "application/json",
+  }, JSON.stringify({
+    sending_type: "pattern",
+    from_number: sender,
+    code: pattern,
+    recipients: [phone],
+    params: { [param]: code },
+  }));
+  const payload = parseJson(response.body);
+  if (response.status < 200 || response.status >= 300 || payload?.meta?.status === false) {
     console.error("IPPanel SMS failed", payload?.meta?.message ?? response.status);
     throw new Error("ارسال پیامک ناموفق بود");
   }
+}
+
+function parseJson(body: string): { meta?: { status?: boolean; message?: string } } | null {
+  try {
+    return JSON.parse(body) as { meta?: { status?: boolean; message?: string } };
+  } catch {
+    return null;
+  }
+}
+
+function postJson(url: string, headers: Record<string, string>, body: string): Promise<{ status: number; body: string }> {
+  const proxy = ippanelProxy();
+  if (!proxy) return nodeRequest(url, headers, body);
+  return proxiedRequest(url, headers, body, proxy);
+}
+
+function ippanelProxy(): URL | null {
+  const raw = process.env.IPPANEL_PROXY_URL?.trim();
+  if (!raw) return null;
+  const proxy = new URL(raw);
+  if (proxy.protocol !== "http:") throw new Error("پروکسی پیامک باید http باشد");
+  return proxy;
+}
+
+function nodeRequest(url: string, headers: Record<string, string>, body: string): Promise<{ status: number; body: string }> {
+  const target = new URL(url);
+  return new Promise((resolve, reject) => {
+    const req = https.request(target, { method: "POST", headers }, (res) => collect(res, resolve, reject));
+    req.on("error", reject);
+    req.end(body);
+  });
+}
+
+function proxiedRequest(
+  url: string,
+  headers: Record<string, string>,
+  body: string,
+  proxy: URL,
+): Promise<{ status: number; body: string }> {
+  const target = new URL(url);
+  const proxyHeaders: Record<string, string> = {};
+  if (proxy.username) {
+    const user = decodeURIComponent(proxy.username);
+    const password = decodeURIComponent(proxy.password);
+    proxyHeaders["Proxy-Authorization"] = `Basic ${Buffer.from(`${user}:${password}`).toString("base64")}`;
+  }
+  return new Promise((resolve, reject) => {
+    const connect = http.request({
+      host: proxy.hostname,
+      port: proxy.port || 80,
+      method: "CONNECT",
+      path: `${target.hostname}:443`,
+      headers: proxyHeaders,
+    });
+    connect.on("connect", (res, socket) => {
+      if (res.statusCode !== 200) {
+        socket.destroy();
+        reject(new Error(`proxy ${res.statusCode ?? "closed"}`));
+        return;
+      }
+      const options = {
+        host: target.hostname,
+        servername: target.hostname,
+        path: `${target.pathname}${target.search}`,
+        method: "POST",
+        headers,
+        socket,
+        agent: false,
+      } as https.RequestOptions;
+      const req = https.request(options, (response) => collect(response, resolve, reject));
+      req.on("error", reject);
+      req.end(body);
+    });
+    connect.on("error", reject);
+    connect.end();
+  });
+}
+
+function collect(
+  res: http.IncomingMessage,
+  resolve: (value: { status: number; body: string }) => void,
+  reject: (reason: Error) => void,
+): void {
+  const chunks: Buffer[] = [];
+  res.on("data", (chunk: Buffer) => chunks.push(chunk));
+  res.on("end", () => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString("utf8") }));
+  res.on("error", reject);
 }

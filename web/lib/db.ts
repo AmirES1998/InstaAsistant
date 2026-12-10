@@ -16,13 +16,14 @@ export type SearchRow = {
   id: string;
   user_id: string;
   topic: string;
-  status: "queued" | "running" | "succeeded" | "failed";
+  status: "queued" | "running" | "review" | "succeeded" | "failed";
   stage: string | null;
   hashtags: string | null;
   brief: string | null;
   error: string | null;
   idempotency_key: string;
   quota_refunded: number;
+  tier: "free" | "paid";
   created_at: string;
   updated_at: string;
 };
@@ -61,6 +62,7 @@ export function getDb(): Database.Database {
       next.pragma("busy_timeout = 5000");
       next.exec(fs.readFileSync(path.join(rootDir, "schema.sql"), "utf8"));
       migratePurchases(next);
+      migrateSearchTier(next);
       next.exec("CREATE INDEX IF NOT EXISTS idx_purchases_review ON purchases (status, receipt_uploaded_at)");
       database = next;
     } catch (error) {
@@ -69,6 +71,23 @@ export function getDb(): Database.Database {
     }
   }
   return database;
+}
+
+export function migrateSearchTier(db: Database.Database) {
+  const names = new Set(
+    (db.prepare("PRAGMA table_info(searches)").all() as { name: string }[]).map((column) => column.name),
+  );
+  if (!names.size || names.has("tier")) return;
+  db.exec("ALTER TABLE searches ADD COLUMN tier TEXT NOT NULL DEFAULT 'free'");
+  const users = db.prepare("SELECT DISTINCT user_id FROM searches").all() as { user_id: string }[];
+  const kept = db.prepare(
+    `SELECT id FROM searches WHERE user_id = ? AND quota_refunded = 0 ORDER BY created_at ASC`,
+  );
+  const markPaid = db.prepare("UPDATE searches SET tier = 'paid' WHERE id = ?");
+  for (const user of users) {
+    const rows = kept.all(user.user_id) as { id: string }[];
+    for (const row of rows.slice(QUOTA_LIMIT)) markPaid.run(row.id);
+  }
 }
 
 // Keep the rebuilt table aligned with the purchases definition in schema.sql.
@@ -227,7 +246,7 @@ export function reserveSearch(userId: string, topic: string, idempotencyKey: str
 
     const active = db
       .prepare(
-        "SELECT id FROM searches WHERE user_id = ? AND status IN ('queued', 'running') LIMIT 1",
+        "SELECT id FROM searches WHERE user_id = ? AND status IN ('queued', 'running', 'review') LIMIT 1",
       )
       .get(userId) as { id: string } | undefined;
     if (active) return { ok: false, error: "active", searchId: active.id };
@@ -243,15 +262,53 @@ export function reserveSearch(userId: string, topic: string, idempotencyKey: str
 
     const createdAt = stamp();
     const id = crypto.randomUUID();
+    const freeUsed = db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM searches
+         WHERE user_id = ? AND tier = 'free' AND quota_refunded = 0`,
+      )
+      .get(userId) as { n: number };
+    const tier = freeUsed.n < QUOTA_LIMIT ? "free" : "paid";
     db.prepare(
       `INSERT INTO searches (
         id, user_id, topic, status, stage, hashtags, brief, error,
-        idempotency_key, quota_refunded, created_at, updated_at
-      ) VALUES (?, ?, ?, 'queued', 'queued', NULL, NULL, NULL, ?, 0, ?, ?)`,
-    ).run(id, userId, topic, idempotencyKey, createdAt, createdAt);
+        idempotency_key, quota_refunded, tier, created_at, updated_at
+      ) VALUES (?, ?, ?, 'queued', 'queued', NULL, NULL, NULL, ?, 0, ?, ?, ?)`,
+    ).run(id, userId, topic, idempotencyKey, tier, createdAt, createdAt);
 
     const search = db.prepare("SELECT * FROM searches WHERE id = ?").get(id) as SearchRow;
     return { ok: true, created: true, search };
+  });
+  return run();
+}
+
+export function confirmHashtags(
+  searchId: string,
+  userId: string,
+  hashtags: string[],
+): { ok: true; search: SearchRow } | { ok: false; error: "missing" | "state" } {
+  const db = getDb();
+  const run = db.transaction((): { ok: true; search: SearchRow } | { ok: false; error: "missing" | "state" } => {
+    const row = db
+      .prepare("SELECT * FROM searches WHERE id = ? AND user_id = ?")
+      .get(searchId, userId) as SearchRow | undefined;
+    if (!row) return { ok: false, error: "missing" };
+    if (row.status === "queued" || row.status === "running") return { ok: true, search: row };
+    if (row.status !== "review") return { ok: false, error: "state" };
+    const updatedAt = stamp();
+    const updated = db
+      .prepare(
+        `UPDATE searches
+         SET hashtags = ?, status = 'queued', stage = 'hashtags', error = NULL, updated_at = ?
+         WHERE id = ? AND status = 'review'`,
+      )
+      .run(JSON.stringify(hashtags), updatedAt, searchId);
+    const search = db.prepare("SELECT * FROM searches WHERE id = ?").get(searchId) as SearchRow;
+    if (!updated.changes) {
+      if (search.status === "queued" || search.status === "running") return { ok: true, search };
+      return { ok: false, error: "state" };
+    }
+    return { ok: true, search };
   });
   return run();
 }
