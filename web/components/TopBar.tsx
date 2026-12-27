@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Brand } from "./Brand.tsx";
 import { Icon } from "./Icon.tsx";
+import { ThemeToggle } from "./ThemeToggle.tsx";
 
 export function TopBar() {
   const [label, setLabel] = useState("");
@@ -35,6 +36,7 @@ export function TopBar() {
         <a className="text-button" href="/studio/admin/activity"><Icon name="clock" size={18} />تعاملات</a>
         <a className="text-button" href="/studio/admin/logs"><Icon name="stack" size={18} />لاگ‌ها</a>
       </span>}
+      <ThemeToggle />
       <button className="text-button" type="button" onClick={logout}>
         <Icon name="logout" size={18} /> خروج
       </button>

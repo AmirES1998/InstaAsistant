@@ -15,12 +15,15 @@ import { InstagramLogo } from "@phosphor-icons/react/dist/ssr/InstagramLogo";
 import { CheckCircle } from "@phosphor-icons/react/dist/ssr/CheckCircle";
 import { Lightbulb } from "@phosphor-icons/react/dist/ssr/Lightbulb";
 import { Lock } from "@phosphor-icons/react/dist/ssr/Lock";
+import { Sun } from "@phosphor-icons/react/dist/ssr/Sun";
+import { Moon } from "@phosphor-icons/react/dist/ssr/Moon";
 
 const icons = {
   aperture: Aperture, arrowLeft: ArrowLeft, arrowUpRight: ArrowUpRight,
   sparkle: Sparkle, play: Play, trend: TrendUp, search: MagnifyingGlass,
   clock: Clock, hash: Hash, stack: Stack, logout: SignOut, wallet: Wallet,
   instagram: InstagramLogo, check: CheckCircle, idea: Lightbulb, lock: Lock,
+  sun: Sun, moon: Moon,
 };
 
 export function Icon({ name, size = 22, ...props }: Omit<ComponentProps<typeof Aperture>, "name"> & { name: keyof typeof icons }) {

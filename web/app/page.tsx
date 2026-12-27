@@ -3,6 +3,7 @@ import { BRAND_NAME_LATIN } from "@/lib/brand.ts";
 import { SESSION_COOKIE } from "@/lib/constants.ts";
 import { Brand } from "@/components/Brand.tsx";
 import { Icon } from "@/components/Icon.tsx";
+import { ThemeToggle } from "@/components/ThemeToggle.tsx";
 
 export default async function HomePage() {
   const jar = await cookies();
@@ -13,7 +14,10 @@ export default async function HomePage() {
       <header className="landing-nav">
         <Brand />
         <span className="nav-caption"><Icon name="instagram" size={18} /> برای خالقان محتوا</span>
-        <a className="button secondary" href={href}>{authed ? "استودیوی من" : "ورود به استودیو"}<Icon name="arrowUpRight" size={18} /></a>
+        <div className="nav-actions">
+          <ThemeToggle />
+          <a className="button secondary" href={href}>{authed ? "استودیوی من" : "ورود به استودیو"}<Icon name="arrowUpRight" size={18} /></a>
+        </div>
       </header>
       <main>
         <section className="hero">

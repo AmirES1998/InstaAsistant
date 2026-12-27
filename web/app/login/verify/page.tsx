@@ -1,6 +1,7 @@
 "use client";
 
 import { Brand } from "@/components/Brand.tsx";
+import { ThemeToggle } from "@/components/ThemeToggle.tsx";
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -44,6 +45,7 @@ export default function VerifyPage() {
 
   return (
     <main className="gate">
+        <ThemeToggle />
         <Brand />
         <div className="auth-card">
       <p className="kicker">

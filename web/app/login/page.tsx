@@ -1,6 +1,7 @@
 "use client";
 
 import { Brand } from "@/components/Brand.tsx";
+import { ThemeToggle } from "@/components/ThemeToggle.tsx";
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -32,6 +33,7 @@ export default function LoginPage() {
 
   return (
     <main className="gate">
+        <ThemeToggle />
         <Brand />
         <div className="auth-card">
       <p className="kicker">به استودیوی خودت خوش آمدی</p>
