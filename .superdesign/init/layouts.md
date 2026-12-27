@@ -8,7 +8,8 @@ Root layout sets lang=fa and dir=rtl. Authenticated pages use TopBar.
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Vazirmatn } from "next/font/google";
-import "./globals.css";
+import { BRAND_NAME } from "@/lib/brand.ts";
+import "./creator.css";
 
 const vazirmatn = Vazirmatn({
   subsets: ["arabic", "latin"],
@@ -17,8 +18,9 @@ const vazirmatn = Vazirmatn({
 });
 
 export const metadata: Metadata = {
-  title: "InstaAssistant",
-  description: "ریلزهای ترند یک حوزه، با دلیل دیده شدنشان.",
+  title: BRAND_NAME,
+  applicationName: BRAND_NAME,
+  description: "ریلزهای ترند اینستاگرام را پیدا کن و از الگوی آن‌ها برای محتوای بعدی‌ات ایده بگیر.",
   robots: { index: false, follow: false },
 };
 
@@ -75,10 +77,5 @@ export function TopBar() {
 
 ## web/components/Brand.tsx
 
-```tsx
-export function Brand({ href = "/" }: { href?: string }) {
-  return <a className="brand" href={href} aria-label="InstaAssistant، خانه"><span className="brand-mark" aria-hidden="true">✳</span><span dir="ltr">Insta<span className="brand-accent">Assistant</span><small>دستیار کشف و تحلیل ریلز</small></span></a>;
-}
-
-```
+See the [shared ReelsGram wordmark](components.md#brand).
 

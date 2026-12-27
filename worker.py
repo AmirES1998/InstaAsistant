@@ -14,6 +14,38 @@ from poc import HashtagExpansionError, ScrapeError, expand_hashtags, run_search
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("INSTA_DB") or os.path.join(ROOT, "data", "app.db")
 MEDIA_ROOT = os.environ.get("INSTA_MEDIA") or os.path.join(ROOT, "data", "media")
+LOG_DIR = os.environ.get("INSTA_LOG_DIR") or os.path.join(os.path.dirname(DB_PATH), "logs")
+MAX_LOG_BYTES = 10 * 1024 * 1024
+
+
+def log_json(level: str, event: str, message: str, **meta: object) -> None:
+    record: dict[str, object] = {
+        "ts": now(),
+        "level": level,
+        "service": "worker",
+        "event": event,
+        "message": message,
+    }
+    if meta:
+        record["meta"] = meta
+    line = json.dumps(record, ensure_ascii=False, default=str)
+    try:
+        os.makedirs(LOG_DIR, exist_ok=True)
+        log_file = os.path.join(LOG_DIR, "worker.jsonl")
+        if os.path.exists(log_file) and os.path.getsize(log_file) >= MAX_LOG_BYTES:
+            backup = f"{log_file}.1"
+            if os.path.exists(backup):
+                os.remove(backup)
+            os.rename(log_file, backup)
+        with open(log_file, "a", encoding="utf-8") as fh:
+            fh.write(line + "\n")
+    except Exception:
+        pass
+    stream = sys.stderr if level == "error" else sys.stdout
+    try:
+        print(line, file=stream, flush=True)
+    except Exception:
+        pass
 
 
 def now() -> str:
@@ -45,6 +77,7 @@ def set_stage(search_id: str, stage: str) -> None:
             """,
             (stage, now(), search_id),
         )
+    log_json("info", "worker.stage", f"Search moved to stage {stage}", search_id=search_id, stage=stage)
 
 
 def fail(search_id: str, message: str, refund: bool) -> None:
@@ -347,6 +380,7 @@ def recover() -> int:
         if refund:
             message += " سهمیه این جستجو برگردانده شد."
         fail(row["id"], message, refund)
+    log_json("warn" if rows else "info", "worker.recover", f"Recovered {len(rows)} interrupted searches", count=len(rows))
     print(f"recovered {len(rows)}")
     return 0
 
@@ -370,6 +404,17 @@ def main() -> int:
 
     fixture = os.environ.get("PIPELINE_MODE") == "fixture"
     tags = stored_hashtags(row["hashtags"])
+    started_at = time.monotonic()
+    log_json(
+        "info",
+        "worker.start",
+        f"Started worker for search {search_id}",
+        search_id=search_id,
+        topic=row["topic"],
+        tier=row["tier"],
+        has_tags=bool(tags),
+        fixture=fixture,
+    )
     try:
         if not tags:
             set_stage(search_id, "hashtags")
@@ -379,6 +424,14 @@ def main() -> int:
             else:
                 tags = expand_hashtags(row["topic"])
             hold_for_review(search_id, tags)
+            log_json(
+                "info",
+                "worker.review",
+                f"Hashtags ready for review ({len(tags)})",
+                search_id=search_id,
+                tags=tags,
+                duration_ms=int((time.monotonic() - started_at) * 1000),
+            )
             return 0
         if fixture:
             result = fixture_result(search_id, row["topic"], tags)
@@ -390,16 +443,48 @@ def main() -> int:
                 hashtags=tags,
             )
         persist(search_id, result, fixture)
+        log_json(
+            "info",
+            "worker.finish",
+            f"Completed search {search_id}",
+            search_id=search_id,
+            duration_ms=int((time.monotonic() - started_at) * 1000),
+        )
         return 0
-    except HashtagExpansionError:
+    except HashtagExpansionError as exc:
         traceback.print_exc()
+        log_json(
+            "error",
+            "worker.error",
+            "Hashtag expansion failed",
+            search_id=search_id,
+            error=str(exc),
+            duration_ms=int((time.monotonic() - started_at) * 1000),
+        )
         fail(search_id, "ساخت هشتگ انجام نشد. سهمیه این جستجو برگردانده شد.", True)
         return 0
-    except ScrapeError:
+    except ScrapeError as exc:
+        log_json(
+            "error",
+            "worker.error",
+            "Instagram scrape failed",
+            search_id=search_id,
+            error=str(exc),
+            duration_ms=int((time.monotonic() - started_at) * 1000),
+        )
         fail(search_id, "دریافت ریلز از اینستاگرام انجام نشد.", False)
         return 0
-    except Exception:
+    except Exception as exc:
         traceback.print_exc()
+        log_json(
+            "error",
+            "worker.error",
+            "Unhandled worker exception",
+            search_id=search_id,
+            error=str(exc),
+            traceback=traceback.format_exc(limit=5),
+            duration_ms=int((time.monotonic() - started_at) * 1000),
+        )
         refund = current_stage(search_id) in ("", "queued", "hashtags")
         message = "پردازش این جستجو انجام نشد."
         if refund:

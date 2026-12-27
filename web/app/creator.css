@@ -1,4 +1,4 @@
-/* InstaAssistant creator studio: one token set for every responsive page. */
+/* ReelsGram creator studio: one token set for every responsive page. */
 :root {
   color-scheme: dark;
   --bg: #0c0b12;
@@ -55,8 +55,7 @@ h1 { margin: 0; font-size: clamp(28px, 3.2vw, 42px); letter-spacing: -.025em; li
 .button:disabled { background: #292532; color: #aaa1ba; border-color: transparent; box-shadow: none; cursor: not-allowed; }
 .text-button { border: 1px solid transparent; background: none; padding: 8px 12px; border-radius: 10px; color: var(--muted); font-size: 13px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; }
 .brand { display: inline-flex; align-items: center; gap: 11px; text-decoration: none; font-size: 21px; font-weight: 600; line-height: 1.4; flex-shrink: 0; }
-.brand-mark { display: grid; place-items: center; width: 43px; height: 43px; border-radius: 14px; color: #e2cbff; background: linear-gradient(145deg, #6e4991, #2c203e); border: 1px solid #e6ccff35; box-shadow: inset 0 1px #ffffff15, 0 0 24px #9156d318; }
-.brand-accent { color: var(--accent); }
+.brand-mark { flex-shrink: 0; width: 43px; height: 43px; border-radius: 14px; background: url("/icon.svg") center / contain no-repeat; box-shadow: 0 0 24px #9156d330; }
 .brand small { display: block; color: var(--faint); font-size: 9px; font-weight: 400; direction: rtl; margin-top: 4px; }
 .top { display: flex; align-items: center; gap: 16px; padding: 20px max(24px, calc((100% - 1180px) / 2)); border-bottom: 1px solid var(--line); background: #100e18ed; backdrop-filter: blur(16px); }
 .quota { margin-inline-start: auto; padding: 6px 12px; border: 1px solid #85dec024; border-radius: 999px; background: #85dec008; color: var(--mint); font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -280,7 +279,6 @@ details p { margin: 8px 0 0; max-height: 220px; overflow: auto; white-space: pre
 .workflow p { font-size: 12px; line-height: 2; color: var(--muted); margin: 0; }
 .landing-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding: 24px 0; border-top: 1px solid var(--line); color: var(--faint); font-size: 10px; }
 .landing-footer > span:first-child { letter-spacing: .05em; }
-.footer-dot { margin: 0 10px; color: #bf91ee; }
 
 @keyframes reveal { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes reel-enter { from { opacity: 0; transform: translateY(20px) rotate(0deg); } to { opacity: 1; transform: translateY(0) rotate(var(--rest-angle)); } }
@@ -329,7 +327,6 @@ details p { margin: 8px 0 0; max-height: 220px; overflow: auto; white-space: pre
   .brand { font-size: 17px; gap: 8px; }
   .brand small { font-size: 8px; }
   .brand-mark { width: 37px; height: 37px; border-radius: 12px; }
-  .brand-mark svg { width: 25px; height: 25px; }
   .landing-nav .button { font-size: 11px; padding-inline: 11px; gap: 8px; }
   .hero { padding: 38px 0 25px; gap: 38px; }
   .hero h1 { font-size: 43px; line-height: 1.5; }

@@ -55,6 +55,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
     <div className="nav-links">
       <a className="back-link" href="/studio">→ استودیو</a>
       <a className="back-link" href="/studio/admin/receipts">فیش‌های واریز</a>
+      <a className="back-link" href="/studio/admin/logs">لاگ‌های سیستم</a>
     </div>
     <div className="studio-heading"><div><p className="kicker">پشتیبانی</p>
       <h1>اکشن‌ها و تعاملات</h1>

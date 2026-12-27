@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { createSession, ensureUser, latestChallenge, recordAttempt, supersedeChallenge } from "@/lib/db.ts";
+import { logInfo, logWarn } from "@/lib/logger.ts";
 import { codesMatch, hashCode, hashToken, isAdminOtp, newToken } from "@/lib/otp.ts";
 import { cookieOptions, readOtpPhone } from "@/lib/session.ts";
 import { OTP_COOKIE, OTP_MAX_ATTEMPTS, SESSION_COOKIE, SESSION_MS } from "@/lib/constants.ts";
@@ -35,6 +36,7 @@ export async function POST(request: Request) {
     }
     if (!codesMatch(challenge.code_hash, hashCode(phone, code))) {
       recordAttempt(challenge.id);
+      logWarn("auth.login_failed", "Invalid OTP code", { phone });
       return Response.json({ error: "code", message: "کد درست نیست." }, { status: 401 });
     }
   }
@@ -46,5 +48,6 @@ export async function POST(request: Request) {
   const jar = await cookies();
   jar.set(SESSION_COOKIE, token, cookieOptions(Math.floor(SESSION_MS / 1000), request));
   jar.delete(OTP_COOKIE);
+  logInfo("auth.login_success", "User signed in", { userId: user.id, phone, admin });
   return Response.json({ ok: true });
 }

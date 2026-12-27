@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { BRAND_NAME_LATIN } from "@/lib/brand.ts";
 import { SESSION_COOKIE } from "@/lib/constants.ts";
 import { Brand } from "@/components/Brand.tsx";
 import { Icon } from "@/components/Icon.tsx";
@@ -64,7 +65,10 @@ export default async function HomePage() {
           </div>
         </section>
       </main>
-      <footer className="landing-footer"><span dir="ltr">InstaAssistant <span className="footer-dot">/</span> CONTENT DISCOVERY STUDIO</span><span>کشف ریلزهای مرتبط، با نگاهی دقیق‌تر</span></footer>
+      <footer className="landing-footer">
+        <span lang="en" dir="ltr">{BRAND_NAME_LATIN}</span>
+        <span>کشف و تحلیل ریلزهای اینستاگرام</span>
+      </footer>
     </div>
   );
 }

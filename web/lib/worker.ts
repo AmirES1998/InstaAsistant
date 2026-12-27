@@ -2,6 +2,7 @@ import { spawn } from "child_process";
 import fs from "fs";
 import path from "path";
 import { failSearch, getSearchById } from "./db.ts";
+import { logError, logInfo, logWarn } from "./logger.ts";
 import { dbPath, mediaDir, rootDir } from "./paths.ts";
 
 const running = new Set<string>();
@@ -27,15 +28,31 @@ export function startWorker(searchId: string): void {
     stdio: ["ignore", logFd, logFd],
   });
   fs.closeSync(logFd);
+  logInfo("worker.spawned", `Spawned worker for search ${searchId}`, { searchId, pid: child.pid });
 
-  child.on("exit", () => {
+  child.on("exit", (code, signal) => {
     running.delete(searchId);
     const row = getSearchById(searchId);
-    if (!row || row.status === "succeeded" || row.status === "failed" || row.status === "review") return;
+    if (!row || row.status === "succeeded" || row.status === "failed" || row.status === "review") {
+      logInfo("worker.exited", `Worker exited for search ${searchId}`, {
+        searchId,
+        code,
+        signal,
+        status: row?.status ?? null,
+      });
+      return;
+    }
     const refund = !row.stage || row.stage === "queued" || row.stage === "hashtags";
     const message = refund
       ? "پردازش ناتمام ماند. سهمیه این جستجو برگردانده شد."
       : "پردازش ناتمام ماند.";
+    logError("worker.crashed", `Worker exited prematurely for search ${searchId}`, {
+      searchId,
+      code,
+      signal,
+      stage: row.stage,
+      refund,
+    });
     failSearch(searchId, message, refund);
   });
 }

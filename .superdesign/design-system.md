@@ -1,4 +1,4 @@
-# InstaAssistant design system
+# ReelsGram design system
 
 Richer than a plain form. Still Persian, RTL, Vazirmatn only, and still the same product. No slogans.
 

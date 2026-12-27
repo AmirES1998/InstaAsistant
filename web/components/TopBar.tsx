@@ -33,6 +33,7 @@ export function TopBar() {
       {admin && <span className="admin-links">
         <a className="text-button" href="/studio/admin/receipts"><Icon name="check" size={18} />فیش‌ها</a>
         <a className="text-button" href="/studio/admin/activity"><Icon name="clock" size={18} />تعاملات</a>
+        <a className="text-button" href="/studio/admin/logs"><Icon name="stack" size={18} />لاگ‌ها</a>
       </span>}
       <button className="text-button" type="button" onClick={logout}>
         <Icon name="logout" size={18} /> خروج

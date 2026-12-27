@@ -10,9 +10,9 @@
 ## Brand
 - Source: `web/components/Brand.tsx`
 - Category: layout
-- Description: InstaAssistant wordmark.
+- Description: ReelsGram wordmark.
 - Extractable props: href (string, default: "/")
-- Hardcoded: product name and Persian subtitle
+- Product name from `web/lib/brand.ts` with a Persian subtitle.
 
 ## ReelCard
 - Source: `web/components/ReelCard.tsx`

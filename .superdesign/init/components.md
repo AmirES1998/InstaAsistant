@@ -1,18 +1,13 @@
 # Components
 
-Next.js React. No component library. Custom CSS in web/app/globals.css. Product font: Vazirmatn.
+Next.js React. No component library. Custom CSS in web/app/creator.css. Product font: Vazirmatn.
 
 ## Brand
 
 - Path: `web/components/Brand.tsx`
 - Wordmark link.
 
-```tsx
-export function Brand({ href = "/" }: { href?: string }) {
-  return <a className="brand" href={href} aria-label="InstaAssistant، خانه"><span className="brand-mark" aria-hidden="true">✳</span><span dir="ltr">Insta<span className="brand-accent">Assistant</span><small>دستیار کشف و تحلیل ریلز</small></span></a>;
-}
-
-```
+The Persian name comes from `web/lib/brand.ts`. The wordmark and favicon share the mark in `web/app/icon.svg`.
 
 ## TopBar
 

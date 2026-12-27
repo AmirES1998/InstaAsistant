@@ -1,4 +1,5 @@
 import { reserveSearch } from "@/lib/db.ts";
+import { logError, logInfo, logWarn } from "@/lib/logger.ts";
 import { cleanTopic } from "@/lib/phone.ts";
 import { readSession } from "@/lib/session.ts";
 import { startWorker } from "@/lib/worker.ts";
@@ -28,6 +29,7 @@ export async function POST(request: Request) {
 
   const result = reserveSearch(user.id, topic, key);
   if (!result.ok && result.error === "quota") {
+    logWarn("search.quota_exceeded", "Search blocked by quota", { userId: user.id, topic });
     return Response.json(
       { error: "quota", message: "اعتبار جستجوی شما تمام شده است. برای ادامه، یک پلن بخرید." },
       { status: 402 },
@@ -44,9 +46,16 @@ export async function POST(request: Request) {
     );
   }
   if (!result.ok) {
+    logError("search.reserve_failed", "Failed to reserve search", { userId: user.id, topic });
     return Response.json({ error: "search", message: "جستجو ثبت نشد." }, { status: 500 });
   }
 
   if (result.created || result.search.status === "queued") startWorker(result.search.id);
+  logInfo("search.created", `Search ${result.search.id} reserved`, {
+    searchId: result.search.id,
+    userId: user.id,
+    topic,
+    created: result.created,
+  });
   return Response.json({ id: result.search.id }, { status: result.created ? 201 : 200 });
 }

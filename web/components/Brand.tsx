@@ -1,5 +1,10 @@
-import { Icon } from "./Icon.tsx";
+import { BRAND_NAME } from "@/lib/brand.ts";
 
 export function Brand({ href = "/" }: { href?: string }) {
-  return <a className="brand" href={href} aria-label="InstaAssistant، خانه"><span className="brand-mark"><Icon name="aperture" size={28} /></span><span dir="ltr">Insta<span className="brand-accent">Assistant</span><small>استودیوی کشف ترند</small></span></a>;
+  return (
+    <a className="brand" href={href} aria-label={BRAND_NAME}>
+      <span className="brand-mark" aria-hidden="true" />
+      <span>{BRAND_NAME}<small>کشف و تحلیل ریلز</small></span>
+    </a>
+  );
 }

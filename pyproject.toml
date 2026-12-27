@@ -1,7 +1,7 @@
 [tool.poetry]
-name = "instaassistant"
+name = "reelsgram"
 version = "0.1.0"
-description = "Instagram reel analysis POC"
+description = "Instagram reel discovery and analysis"
 authors = ["amir <amirmci1999@gmail.com>"]
 readme = "README.md"
 

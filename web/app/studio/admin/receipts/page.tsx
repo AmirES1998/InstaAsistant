@@ -45,6 +45,7 @@ export default async function ReceiptReviewPage() {
     <div className="nav-links">
       <a className="back-link" href="/studio/plans">→ پلن‌ها</a>
       <a className="back-link" href="/studio/admin/activity">اکشن‌ها و تعاملات</a>
+      <a className="back-link" href="/studio/admin/logs">لاگ‌های سیستم</a>
     </div>
     <div className="studio-heading"><div><p className="kicker">پشتیبانی پرداخت</p>
       <h1>فیش‌های واریز</h1>

@@ -3,7 +3,7 @@ import test from "node:test";
 import { newId } from "./id.ts";
 
 test("id works when randomUUID is missing", () => {
-  const cryptoObj = globalThis.crypto as Crypto & { randomUUID?: () => string };
+  const cryptoObj = globalThis.crypto as Omit<Crypto, "randomUUID"> & { randomUUID?: () => string };
   const previous = cryptoObj.randomUUID;
   cryptoObj.randomUUID = undefined;
   try {

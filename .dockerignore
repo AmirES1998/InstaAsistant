@@ -1,0 +1,10 @@
+.git
+.venv
+.DS_Store
+__pycache__
+data
+output
+web/node_modules
+web/.next
+web/.next-billing-check
+eligibility-antigravity-patcher

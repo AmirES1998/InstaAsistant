@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { logError, logInfo } from "./logger.ts";
 import fs from "fs";
 import http from "node:http";
 import https from "node:https";
@@ -62,14 +63,88 @@ export async function sendLoginCode(phone: string, code: string): Promise<void> 
       method: "POST",
       body,
     });
-    if (!response.ok) throw new Error("ارسال پیامک ناموفق بود");
+    if (!response.ok) {
+      logError("otp.sms_failed", "Kavenegar SMS failed", { driver: "kavenegar", status: response.status });
+      throw new Error("ارسال پیامک ناموفق بود");
+    }
+    logInfo("otp.sent", "OTP sent via Kavenegar", { driver: "kavenegar", phone });
     return;
   }
   if (driver === "ippanel") {
     await sendIppanelPattern(phone, code);
+    logInfo("otp.sent", "OTP sent via IPPanel", { driver: "ippanel", phone });
+    return;
+  }
+  if (driver === "relay") {
+    await sendViaRelay(phone, code);
+    logInfo("otp.sent", "OTP sent via relay", { driver: "relay", phone });
     return;
   }
   throw new Error("ارسال پیامک تنظیم نشده است");
+}
+
+async function sendViaRelay(phone: string, code: string): Promise<void> {
+  const rawUrl = process.env.OTP_RELAY_URL?.trim();
+  const token = process.env.OTP_RELAY_TOKEN?.trim();
+  if (!rawUrl || !token) throw new Error("واسط پیامک تنظیم نشده است");
+  if (!/^[a-f0-9]{64}$/i.test(token)) throw new Error("توکن واسط پیامک نامعتبر است");
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    throw new Error("آدرس واسط پیامک نامعتبر است");
+  }
+  if (
+    url.protocol !== "https:" ||
+    !url.hostname ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash
+  ) {
+    throw new Error("آدرس واسط پیامک باید https و بدون پارامتر باشد");
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "X-Relay-Token": token,
+        "X-Request-ID": crypto.randomUUID(),
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ phone, code }),
+      redirect: "manual",
+      signal: AbortSignal.timeout(25000),
+    });
+  } catch (error) {
+    logError("otp.sms_failed", "OTP relay request failed", {
+      driver: "relay",
+      error: error instanceof Error ? error.name : "unknown",
+    });
+    throw new Error("ارسال پیامک ناموفق بود");
+  }
+
+  const body = await response.text().catch(() => "");
+  const payload = parseRelayResponse(body);
+  if (response.status !== 200 || payload?.ok !== true) {
+    logError("otp.sms_failed", "OTP relay rejected request", {
+      driver: "relay",
+      status: response.status,
+      detail: typeof payload?.error === "string" ? payload.error : null,
+    });
+    throw new Error("ارسال پیامک ناموفق بود");
+  }
+}
+
+function parseRelayResponse(body: string): { ok?: boolean; error?: string } | null {
+  try {
+    return JSON.parse(body) as { ok?: boolean; error?: string };
+  } catch {
+    return null;
+  }
 }
 
 async function sendIppanelPattern(phone: string, code: string): Promise<void> {
@@ -92,6 +167,11 @@ async function sendIppanelPattern(phone: string, code: string): Promise<void> {
   }));
   const payload = parseJson(response.body);
   if (response.status < 200 || response.status >= 300 || payload?.meta?.status === false) {
+    logError("otp.sms_failed", "IPPanel SMS failed", {
+      driver: "ippanel",
+      status: response.status,
+      detail: payload?.meta?.message ?? null,
+    });
     console.error("IPPanel SMS failed", payload?.meta?.message ?? response.status);
     throw new Error("ارسال پیامک ناموفق بود");
   }
